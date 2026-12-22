@@ -382,6 +382,7 @@ Thank you to everyone who has helped build this project.
 | Gerald Auger | [@gerryguy311](https://github.com/gerryguy311) |
 | Huy | [@huy-sec](https://github.com/huy-sec) |
 | Javierr83 | [@Javierr83](https://github.com/Javierr83) |
+| Jay | [@jay23606](https://github.com/jay23606) |
 | M.V.RAGHUPATHI SAI | [@M-V-RAGHUPATHI-SAI](https://github.com/M-V-RAGHUPATHI-SAI) |
 | Mbonu Blessing | [@Nkemjiks](https://github.com/Nkemjiks) |
 | Navneet Tewatia | [@navneet-97](https://github.com/navneet-97) |
