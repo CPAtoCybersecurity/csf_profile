@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, GitCompareArrows, ListChecks } from 'lucide-react';
+import { AlertTriangle, ArrowRight, GitCompareArrows, ListChecks } from 'lucide-react';
 import useActiveProfile from '../hooks/useActiveProfile';
 import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
 import useUIStore from '../stores/uiStore';
@@ -9,10 +9,12 @@ import {
   CSF_CATEGORIES,
   CSF_FUNCTIONS,
   MAX_SCORE,
+  MIN_SCORE,
   buildTrend,
   comparePeriods,
   compareQuarters,
   currentPeriod,
+  isTooMuch,
   periodKey,
   periodLabel,
   previousQuarter,
@@ -21,7 +23,8 @@ import {
 import { formatScore } from '../utils/scoringScale';
 import CompanyForm from '../components/quarterly/CompanyForm';
 import CompanySelect from '../components/quarterly/CompanySelect';
-import ScoreChange, { statusOfDelta } from '../components/quarterly/ScoreChange';
+import ScoreChange from '../components/quarterly/ScoreChange';
+import TooMuchFlag from '../components/quarterly/TooMuchFlag';
 import PageHeader from '../components/ui/PageHeader';
 import '../components/quarterly/quarterly.css';
 
@@ -46,10 +49,11 @@ const latestCommentary = (quarters) => {
   return null;
 };
 
-const biggestMovers = (comparison) =>
+/** Largest changes first, among rows with one of the given statuses. */
+const largestChanges = (comparison, statuses) =>
   comparison.functions
     .flatMap((fn) => fn.rows)
-    .filter((row) => row.status === CHANGE.UP || row.status === CHANGE.DOWN)
+    .filter((row) => statuses.includes(row.status))
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.delta - b.delta)
     .slice(0, MAX_MOVERS);
 
@@ -76,16 +80,18 @@ const Welcome = () => {
 const OverallCard = ({ quarter, previous, comparison, summary, trend }) => {
   const { overall } = summary;
   const history = trend.slice(-MAX_HISTORY);
+  const tooMuch = CSF_CATEGORIES.filter(({ id }) => isTooMuch(quarter.entries[id].score)).length;
   return (
     <section className="card ov-card" aria-labelledby="ov-overall">
       <h2 id="ov-overall" className="qp-heading">Overall score, {periodLabel(quarter)}</h2>
       <div className="ov-score">
         <span className="ov-score-value">{overall.average === null ? 'Not scored' : formatScore(overall.average)}</span>
-        {overall.average !== null && <span className="qp-muted">out of {MAX_SCORE}</span>}
+        {overall.average !== null && <span className="qp-muted">on a {MIN_SCORE} to {MAX_SCORE} scale</span>}
       </div>
+      <TooMuchFlag score={overall.average} />
       {comparison && (
         <p className="ov-change">
-          <ScoreChange status={statusOfDelta(comparison.overall.delta)} delta={comparison.overall.delta} />{' '}
+          <ScoreChange {...comparison.overall} />{' '}
           <span className="qp-muted">
             since {periodLabel(previous)}, across {comparison.overall.comparable} comparable{' '}
             {comparison.overall.comparable === 1 ? 'category' : 'categories'}
@@ -96,11 +102,18 @@ const OverallCard = ({ quarter, previous, comparison, summary, trend }) => {
         <label htmlFor="ov-progress">{overall.scored} of {overall.total} categories scored</label>
         <progress id="ov-progress" value={overall.scored} max={overall.total} />
       </div>
+      {tooMuch > 0 && (
+        <p className="qp-too-much">
+          <AlertTriangle size={12} aria-hidden="true" />
+          {tooMuch} {tooMuch === 1 ? 'score' : 'scores'} above 8, Too Much Security
+        </p>
+      )}
       {comparison && (
         <dl className="qp-counts">
           <div><dt>Improved</dt><dd>{comparison.counts.up}</dd></div>
           <div><dt>Declined</dt><dd>{comparison.counts.down}</dd></div>
           <div><dt>No change</dt><dd>{comparison.counts.same}</dd></div>
+          <div><dt>Involving Too Much Security</dt><dd>{comparison.counts.tooMuch}</dd></div>
         </dl>
       )}
       {history.length > 1 && (
@@ -110,6 +123,12 @@ const OverallCard = ({ quarter, previous, comparison, summary, trend }) => {
             {history.map((column) => (
               <li key={column.key}>
                 <span>{column.summary.overall.average === null ? '\u2013' : formatScore(column.summary.overall.average)}</span>
+                {isTooMuch(column.summary.overall.average) && (
+                  <span className="qp-too-much" title="Too Much Security">
+                    <AlertTriangle size={12} aria-hidden="true" />
+                    <span className="sr-only">Too Much Security</span>
+                  </span>
+                )}
                 <span className="ov-history-track" aria-hidden="true">
                   <span style={{ height: barWidth(column.summary.overall.average) }} />
                 </span>
@@ -144,10 +163,13 @@ const FunctionsCard = ({ previous, comparison, summary }) => (
             <tr key={fn.id}>
               <th scope="row">{fn.name} <span className="qp-muted">{fn.id}</span></th>
               <td className="qp-wide ov-bar-cell">
-                <span className="ov-bar" aria-hidden="true"><span style={{ width: barWidth(average) }} /></span>
+                <span className="ov-bar" aria-hidden="true"><span className={isTooMuch(average) ? 'is-too-much' : undefined} style={{ width: barWidth(average) }} /></span>
               </td>
-              <td className="qp-num"><strong>{average === null ? '\u2013' : formatScore(average)}</strong></td>
-              {change && <td><ScoreChange status={statusOfDelta(change.delta)} delta={change.delta} /></td>}
+              <td className="qp-num">
+                <strong>{average === null ? '\u2013' : formatScore(average)}</strong>
+                <TooMuchFlag score={average} />
+              </td>
+              {change && <td><ScoreChange {...change} /></td>}
               <td className="qp-wide qp-muted qp-num">{scored} of {total}</td>
             </tr>
           );
@@ -162,8 +184,28 @@ const FunctionsCard = ({ previous, comparison, summary }) => (
   </section>
 );
 
+const ChangeList = ({ profile, rows }) => (
+  <ul className="ov-list">
+    {rows.map((row) => (
+      <li key={row.category.id}>
+        <div className="ov-list-row">
+          <Link to={quarterlyLink({ company: profile.id, category: row.category.id })}>
+            <strong>{row.category.id}</strong> {row.category.name}
+          </Link>
+          <span className="qp-num">
+            <span className="qp-muted">{row.from.score} {'\u2192'} {row.to.score}</span>{' '}
+            <ScoreChange status={row.status} delta={row.delta} from={row.from.score} to={row.to.score} />
+          </span>
+        </div>
+        {row.notes[0] && <p className="ov-snippet">{row.notes[0].text}</p>}
+      </li>
+    ))}
+  </ul>
+);
+
 const MoversCard = ({ profile, previous, comparison }) => {
-  const movers = comparison ? biggestMovers(comparison) : [];
+  const movers = comparison ? largestChanges(comparison, [CHANGE.UP, CHANGE.DOWN]) : [];
+  const tooMuch = comparison ? largestChanges(comparison, [CHANGE.TOO_MUCH]) : [];
   return (
     <section className="card ov-card" aria-labelledby="ov-movers">
       <h2 id="ov-movers" className="qp-heading">
@@ -172,26 +214,17 @@ const MoversCard = ({ profile, previous, comparison }) => {
       {movers.length === 0 ? (
         <p className="qp-muted">
           {comparison
-            ? 'No category has moved yet. Changes appear here as you score this quarter.'
+            ? 'No category has improved or declined yet. Changes appear here as you score this quarter.'
             : 'Changes appear here once there is a second quarter to compare.'}
         </p>
       ) : (
-        <ul className="ov-list">
-          {movers.map((row) => (
-            <li key={row.category.id}>
-              <div className="ov-list-row">
-                <Link to={quarterlyLink({ company: profile.id, category: row.category.id })}>
-                  <strong>{row.category.id}</strong> {row.category.name}
-                </Link>
-                <span className="qp-num">
-                  <span className="qp-muted">{row.from.score} {'\u2192'} {row.to.score}</span>{' '}
-                  <ScoreChange status={row.status} delta={row.delta} />
-                </span>
-              </div>
-              {row.notes[0] && <p className="ov-snippet">{row.notes[0].text}</p>}
-            </li>
-          ))}
-        </ul>
+        <ChangeList profile={profile} rows={movers} />
+      )}
+      {tooMuch.length > 0 && (
+        <>
+          <h3 className="qp-label ov-subheading">Involving Too Much Security, above 8</h3>
+          <ChangeList profile={profile} rows={tooMuch} />
+        </>
       )}
       {comparison && (
         <Link className="ov-more" to={quarterlyLink({ company: profile.id, view: 'compare' })}>

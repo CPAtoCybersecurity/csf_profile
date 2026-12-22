@@ -1,6 +1,9 @@
 /* The Overview page (ov-) and the quarterly assess, compare and trend views (qp-).
    Drawn from the tokens in index.css, so both themes carry through. */
 
+:root { --score-too-much: #92400e; }
+.dark { --score-too-much: #fbbf24; }
+
 .qp-stack { display: grid; gap: 16px; }
 .qp-stack > * { min-width: 0; }
 .qp-panel { padding: 16px; }
@@ -76,11 +79,11 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 .qp-table-scoring, .qp-table-comparison { table-layout: fixed; width: 100%; }
 .qp-table-card .qp-table thead th { position: sticky; top: 0; z-index: 2; }
 .qp-table .qp-col-category { width: 30%; }
-.qp-table-scoring .qp-col-score { width: 124px; }
-.qp-table-scoring .qp-col-change { width: 184px; }
+.qp-table-scoring .qp-col-score { width: 146px; }
+.qp-table-scoring .qp-col-change { width: 196px; }
 .qp-table-comparison .qp-col-subcategory { width: 168px; }
-.qp-table-comparison .qp-col-figure { width: 82px; }
-.qp-table-comparison .qp-col-change { width: 140px; }
+.qp-table-comparison .qp-col-figure { width: 146px; }
+.qp-table-comparison .qp-col-change { width: 186px; }
 
 .qp-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qp-id { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -147,6 +150,9 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 .qp-change-down { color: var(--terminal-red); }
 .qp-change-reselected, .qp-reselected { color: var(--terminal-cyan); }
 .qp-reselected { font-size: 12px; margin-left: 6px; }
+.qp-change-too-much { color: var(--score-too-much); }
+.qp-too-much { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--score-too-much); }
+.qp-too-much svg { flex-shrink: 0; }
 .qp-wide .qp-reselected { margin-left: 0; }
 
 /* --- Overview --- */
@@ -179,6 +185,7 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 .ov-bar-cell { width: 45%; }
 .ov-bar { display: block; height: 10px; background: var(--bg-tertiary); border-radius: 5px; overflow: hidden; }
 .ov-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+.ov-bar > .is-too-much { background: var(--score-too-much); }
 .ov-footnote { margin-top: 10px; }
 
 .ov-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
@@ -197,6 +204,7 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
   line-height: 1.45;
   color: var(--text-muted);
 }
+.ov-subheading { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-color); }
 .ov-lead { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--border-color); }
 .ov-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 14px; font-size: 13px; font-weight: 500; color: var(--accent); text-decoration: none; }
 .ov-more:hover { text-decoration: underline; }
@@ -216,12 +224,13 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
   .qp-table-scoring .qp-col-score { width: 96px; }
   .qp-table-scoring .qp-col-change { width: 84px; }
   .qp-cell-change .qp-muted { display: none; }
-  .qp-table-comparison .qp-col-figure { width: 58px; }
+  .qp-table-comparison .qp-col-figure { width: 70px; }
   .qp-table-comparison .qp-col-change { width: 92px; }
   .qp-table tbody :is(td, th), .qp-table thead th { padding: 6px 8px; }
   .qp-table tbody .qp-detail > td { padding: 6px 12px 16px; }
   .qp-table thead th, .qp-change { white-space: normal; overflow-wrap: anywhere; }
   .qp-table .qp-muted { white-space: normal; }
+  .qp-table .qp-too-much { flex-wrap: wrap; gap: 0 4px; font-size: 11px; white-space: normal; }
   .qp-toggle { display: grid; grid-template-columns: 14px auto 1fr; gap: 0 6px; min-height: 36px; }
   .qp-toggle .qp-name { grid-column: 2 / -1; grid-row: 2; white-space: normal; font-size: 12px; line-height: 1.3; }
   .qp-score { height: 36px; }

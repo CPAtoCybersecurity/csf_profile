@@ -9,15 +9,18 @@ import {
 import { formatScore } from '../../utils/scoringScale';
 import FilterGroup from '../ui/FilterGroup';
 import CategoryToggle, { useOpenRows } from './CategoryToggle';
-import ScoreChange, { statusOfDelta } from './ScoreChange';
+import ScoreChange from './ScoreChange';
+import TooMuchFlag from './TooMuchFlag';
 
 const ALL = 'all';
 const COLUMNS = 6;
 
-const averageText = (score) => (score === null ? '\u2013' : formatScore(score));
-
-const Score = ({ value }) =>
-  value === null ? <span className="qp-muted">Not scored</span> : formatScore(value);
+const FigureCell = ({ value, empty }) => (
+  <td className="qp-num">
+    {value === null ? <span className="qp-muted">{empty}</span> : formatScore(value)}
+    <TooMuchFlag score={value} />
+  </td>
+);
 
 const Notes = ({ notes, currentSubcategoryId }) =>
   notes.length === 0 ? (
@@ -38,9 +41,9 @@ const RollUpRow = ({ name, result }) => (
   <tr className="qp-group">
     <th scope="row">{name}</th>
     <td className="qp-wide" />
-    <td className="qp-num">{averageText(result.from)}</td>
-    <td className="qp-num">{averageText(result.to)}</td>
-    <td><ScoreChange status={statusOfDelta(result.delta)} delta={result.delta} /></td>
+    <FigureCell value={result.from} empty={'\u2013'} />
+    <FigureCell value={result.to} empty={'\u2013'} />
+    <td><ScoreChange {...result} /></td>
     <td className="qp-wide qp-muted">{result.comparable} of {result.total} comparable</td>
   </tr>
 );
@@ -69,9 +72,9 @@ const ComparisonRow = ({ row, isOpen, onToggle }) => {
             to.subcategoryId
           )}
         </td>
-        <td className="qp-num"><Score value={from.score} /></td>
-        <td className="qp-num"><Score value={to.score} /></td>
-        <td><ScoreChange status={row.status} delta={row.delta} /></td>
+        <FigureCell value={from.score} empty="Not scored" />
+        <FigureCell value={to.score} empty="Not scored" />
+        <td><ScoreChange status={row.status} delta={row.delta} from={from.score} to={to.score} /></td>
         <td className="qp-wide qp-truncate">
           {notes.length > 0 && <span title={notes[0].text}>{notes[0].text}</span>}
         </td>
@@ -152,10 +155,9 @@ const QuarterComparison = ({ profile, from, to, onPeriodsChange }) => {
             {overall.delta === null
               ? 'Nothing to compare'
               : `${formatScore(overall.from)} \u2192 ${formatScore(overall.to)}`}{' '}
-            {overall.delta !== null && (
-              <ScoreChange status={statusOfDelta(overall.delta)} delta={overall.delta} />
-            )}
+            {overall.delta !== null && <ScoreChange {...overall} />}
           </div>
+          <TooMuchFlag score={overall.to} />
           {overall.comparable < overall.total && (
             <p className="qp-muted">
               Averages the {overall.comparable} of {overall.total} categories scored in both quarters
@@ -179,6 +181,7 @@ const QuarterComparison = ({ profile, from, to, onPeriodsChange }) => {
             { id: CHANGE.UP, label: 'Improved', count: counts.up },
             { id: CHANGE.DOWN, label: 'Declined', count: counts.down },
             { id: CHANGE.SAME, label: 'No change', count: counts.same },
+            { id: CHANGE.TOO_MUCH, label: 'Involving Too Much Security', count: counts.tooMuch },
             { id: CHANGE.RESELECTED, label: 'Subcategory changed', count: counts.reselected },
             { id: CHANGE.UNSCORED, label: 'Missing a score', count: counts.unscored }
           ]}

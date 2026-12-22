@@ -5,17 +5,28 @@
  * categories, with exactly one selected subcategory per category scored on a
  * whole-number 1-10 maturity scale.
  *
- * Two rules keep the quarter-over-quarter numbers honest:
+ * Three rules keep the quarter-over-quarter numbers honest:
  *  - `score: null` means "not scored yet". It is never read as a low score and
  *    never enters an average.
  *  - A score is only comparable with a score for the SAME subcategory. When the
  *    selection changed between two quarters there is no delta for that
  *    category, and comparison averages leave it out on both sides.
+ *  - A change that starts or ends above 8 is neither an improvement nor a
+ *    decline. It has its own status and keeps its real delta.
  */
 import CSF_CORE from '../data/csfCore.json';
 
 export const MIN_SCORE = 1;
 export const MAX_SCORE = 10;
+
+/**
+ * The scoring reference calls 8.1 to 10 "Too Much Security": the work is done,
+ * but at excessive cost. Higher is therefore not always better, and a score or
+ * average above this line is flagged instead of celebrated.
+ */
+export const TOO_MUCH_ABOVE = 8;
+export const isTooMuch = (score) => typeof score === 'number' && score > TOO_MUCH_ABOVE;
+
 export const QUARTERS = [1, 2, 3, 4];
 export const MIN_YEAR = 1970;
 export const MAX_YEAR = 2100;
@@ -151,16 +162,23 @@ export const CHANGE = Object.freeze({
   UP: 'up',
   DOWN: 'down',
   SAME: 'same',
+  TOO_MUCH: 'tooMuch',
   UNSCORED: 'unscored',
   RESELECTED: 'reselected'
 });
 
+/** Status and delta between two scores, or two averages, that can be compared. */
+const compareScores = (from, to) => {
+  const delta = round2(to - from);
+  if (delta === 0) return { status: CHANGE.SAME, delta };
+  if (isTooMuch(from) || isTooMuch(to)) return { status: CHANGE.TOO_MUCH, delta };
+  return { status: delta > 0 ? CHANGE.UP : CHANGE.DOWN, delta };
+};
+
 export const compareEntries = (from, to) => {
   if (from.subcategoryId !== to.subcategoryId) return { status: CHANGE.RESELECTED, delta: null };
   if (from.score === null || to.score === null) return { status: CHANGE.UNSCORED, delta: null };
-  const delta = to.score - from.score;
-  if (delta === 0) return { status: CHANGE.SAME, delta };
-  return { status: delta > 0 ? CHANGE.UP : CHANGE.DOWN, delta };
+  return compareScores(from.score, to.score);
 };
 
 /** Like-for-like roll-up: both averages use only the comparable rows. */
@@ -172,7 +190,7 @@ const rollUp = (rows) => {
     from,
     to,
     // Difference of the displayed averages, so the row always adds up on screen.
-    delta: comparable.length ? round2(to - from) : null,
+    ...(comparable.length ? compareScores(from, to) : { status: CHANGE.UNSCORED, delta: null }),
     comparable: comparable.length,
     total: rows.length
   };

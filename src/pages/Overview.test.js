@@ -60,3 +60,32 @@ test('starts the current quarter when the profile is behind', () => {
   const { quarters } = store().quarterlyProfiles.find((p) => p.id === id);
   expect(quarters.map(periodKey)).toEqual(['2020-Q1', periodKey(currentPeriod())]);
 });
+
+test('changes above 8 are kept apart from improvements and declines', () => {
+  const { id } = store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
+  const score = (key, category, value) => store().updateEntry(id, key, category, { score: value });
+  score('2026-Q1', 'PR.AT', 4);
+  score('2026-Q1', 'DE.CM', 7);
+  score('2026-Q1', 'GV.RM', 10);
+  store().addQuarter(id, { year: 2026, quarter: 2 });
+  score('2026-Q2', 'PR.AT', 5);
+  score('2026-Q2', 'DE.CM', 10);
+  score('2026-Q2', 'GV.RM', 7);
+  renderPage();
+
+  const movers = card(/^Biggest movers since Q1 2026/);
+  const [moved, tooMuch] = within(movers).getAllByRole('list');
+  expect(within(moved).getAllByRole('listitem')).toHaveLength(1);
+  expect(moved).toHaveTextContent('PR.AT');
+  expect(within(tooMuch).getAllByRole('listitem')).toHaveLength(2);
+  expect(tooMuch).toHaveTextContent(/DE\.CM.*7 \u2192 10 \+3, now above 8/);
+  expect(tooMuch).toHaveTextContent(/GV\.RM.*10 \u2192 7 \u22123, back from above 8/);
+
+  const functions = card('Score by function');
+  const detect = within(functions).getByRole('row', { name: /^Detect/ });
+  expect(within(detect).getByText('Too Much Security')).toBeInTheDocument();
+  expect(within(detect).queryByText('improved')).not.toBeInTheDocument();
+  const govern = within(functions).getByRole('row', { name: /^Govern/ });
+  expect(within(govern).queryByText('declined')).not.toBeInTheDocument();
+  expect(within(card(/^Overall score/)).getByText('1 score above 8, Too Much Security')).toBeInTheDocument();
+});
