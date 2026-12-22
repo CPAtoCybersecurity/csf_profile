@@ -1,3 +1,4 @@
+/* eslint-disable no-script-url -- unsafe URLs are what these tests are about */
 /** Quarterly profiles through the real stores: backup, restore and share. */
 import { buildShareableExport, exportAllDataJSON } from './dataExport';
 import { importCompleteDatabase } from './dataImport';
@@ -37,6 +38,9 @@ beforeEach(() => {
   quarterly().setQuarterlyProfiles([]);
   const { id } = quarterly().createProfile({ company: 'Zephyrine Holdings', year: 2026, quarter: 1 });
   quarterly().updateEntry(id, '2026-Q1', 'GV.OC', { score: 2, commentary: 'zephyrine commentary' });
+  quarterly().addLinks(id, [
+    { subcategoryId: 'GV.OC-03', type: 'control', title: 'Zephyrine control', url: 'https://grc.zephyrine.test/1', note: 'internal' }
+  ]);
 });
 
 test('a complete backup restores the profiles exactly', () => {
@@ -62,6 +66,27 @@ test('restoring an older backup leaves the current profiles alone', () => {
   delete file.data.quarterlyProfiles;
   expect(restore(file).skipped).toContain('quarterlyProfiles');
   expect(quarterly().quarterlyProfiles).toHaveLength(1);
+});
+
+test('a restore drops unsafe links and says how many', () => {
+  const file = throughFile(exportAllDataJSON(stores));
+  const [good] = file.data.quarterlyProfiles[0].links;
+  file.data.quarterlyProfiles[0].links.push(
+    { ...good, id: 'a', url: 'javascript:alert(1)' },
+    { ...good, id: 'b', url: 'data:text/html,x' },
+    { ...good, id: 'c', url: 'https://user:pass@grc.example.com/c/9' },
+    null
+  );
+  expect(restore(file).droppedLinks).toBe(4);
+  expect(quarterly().quarterlyProfiles[0].links).toEqual([good]);
+});
+
+test('a backup made before links existed restores with none', () => {
+  const file = throughFile(exportAllDataJSON(stores));
+  file.formatVersion = 8;
+  delete file.data.quarterlyProfiles[0].links;
+  expect(restore(file).droppedLinks).toBe(0);
+  expect(quarterly().quarterlyProfiles[0].links).toEqual([]);
 });
 
 test('damaged records are repaired on the way in', () => {

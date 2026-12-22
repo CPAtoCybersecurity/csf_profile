@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Settings from './Settings';
 import useAssessmentsStore from '../stores/assessmentsStore';
 
-const ALWAYS_INCLUDED = /quarterly profiles are included whichever assessments you choose/;
+const ALWAYS_INCLUDED = /quarterly profiles are included whichever assessments you choose, with their scores, commentary and links/;
 
 const assessment = (id) => ({ id, name: id, scopeType: 'requirements', scopeIds: [], observations: {} });
 

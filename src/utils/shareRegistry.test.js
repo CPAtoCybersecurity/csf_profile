@@ -397,6 +397,9 @@ const seedThroughProducers = () => {
   const { id } = quarterly.createProfile({ company: 'Registry Co', year: 2026, quarter: 1 });
   quarterly.updateEntry(id, '2026-Q1', 'GV.OC', { score: 4, commentary: 'registry appearance seed' });
   quarterly.setQuarterCommentary(id, '2026-Q1', 'registry appearance seed');
+  quarterly.addLinks(id, [
+    { subcategoryId: 'GV.OC-03', type: 'control', title: 'Registry link', url: 'https://grc.example.test/1', note: 'registry appearance seed' }
+  ]);
 
   const validation = validateMetricsCatalog(parseMetricsCSV(METRICS_CSV));
   importMetricsCatalog(validation, stores(), { catalogSlug: 'registry-catalogue' });

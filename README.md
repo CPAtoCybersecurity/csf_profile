@@ -279,9 +279,27 @@ Higher is not always better. Scores and averages above 8 carry the [scoring refe
 
 A new quarter keeps the previous quarter's subcategories, with blank scores and commentary. You can pick a different subcategory at any time. When a category's subcategory differs between two quarters, the comparison marks it "Not comparable" and leaves it out of the averages instead of showing a change.
 
+#### Links to controls, documents and tests
+
+Link a subcategory to the controls, documents and tests you keep in another GRC tool. Expand a row in Assess to add, edit, open or remove its links. Each has a type, a title, a web address and an optional note.
+
+Links belong to the company and the subcategory, not to a quarter, so they stay in place when you start a new quarter or select a different subcategory. Rows show a count of each type, **No links** filters to the subcategories without any, and Compare lists them read-only.
+
+**Import links** adds many at once, pasted from a spreadsheet or read from a CSV file:
+
+```csv
+Subcategory ID,Type,Title,URL,Note
+PR.AA-05,Control,AC-6 Least privilege,https://grc.example.com/controls/AC-6,
+PR.AA-05,Test,Quarterly access review,https://grc.example.com/tests/118,Due in March
+```
+
+The header row and the note are optional. A preview marks each row ready, duplicate or rejected before anything is added, and the rows that were left out are listed again afterwards. One import takes up to 2,000 rows.
+
+Only `http://` and `https://` addresses are accepted. The app never contacts them; they open in a new tab when you click. They are left out of shareable copies unless you include private data.
+
 ### Backups
 
-Everything is kept in your browser. **Back up now**, in the toolbar and in Settings, downloads the complete database, including quarterly profiles, assessments, evidence and inventory. Restore it from **Settings > Backup and restore**. The History log, theme and AI settings are not part of a backup.
+Everything is kept in your browser. **Back up now**, in the toolbar and in Settings, downloads the complete database, including quarterly profiles and their links, assessments, evidence and inventory. Restore it from **Settings > Backup and restore**. The History log, theme and AI settings are not part of a backup.
 
 ## Navigation
 

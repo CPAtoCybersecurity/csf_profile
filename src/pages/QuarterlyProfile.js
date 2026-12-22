@@ -101,7 +101,7 @@ const QuarterlyProfile = () => {
     const count = quarters.length === 1 ? 'its 1 quarter' : `all ${quarters.length} of its quarters`;
     const confirmed = await confirmAction({
       title: `Delete ${profile.company}?`,
-      message: `This deletes the company and ${count}, with every score and comment. It cannot be undone.`,
+      message: `This deletes the company and ${count}, with every score, comment and link. It cannot be undone.`,
       confirmLabel: 'Delete company'
     });
     if (!confirmed) return;

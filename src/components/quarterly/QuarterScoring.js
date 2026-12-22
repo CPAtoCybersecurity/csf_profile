@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Upload } from 'lucide-react';
 import useQuarterlyProfileStore from '../../stores/quarterlyProfileStore';
 import {
   CHANGE,
@@ -14,22 +15,34 @@ import {
   previousQuarter,
   summarizeQuarter
 } from '../../utils/quarterlyProfile';
+import { describeCounts, linksFor } from '../../utils/grcLinks';
 import { formatScore, isTooMuch } from '../../utils/scoringScale';
 import FilterGroup from '../ui/FilterGroup';
 import { confirmAction } from '../ui/confirm';
 import CategoryToggle, { useOpenRows } from './CategoryToggle';
+import ImportLinksDialog from './ImportLinksDialog';
+import LinkCounts from './LinkCounts';
 import ScoreChange from './ScoreChange';
+import SubcategoryLinks from './SubcategoryLinks';
 import TooMuchFlag from '../TooMuchFlag';
 
 const SCORES = Array.from({ length: MAX_SCORE - MIN_SCORE + 1 }, (_, i) => MIN_SCORE + i);
 const TOO_MUCH_SCORES = SCORES.filter((score) => isTooMuch(score));
 const ALL = 'all';
 const NOT_SCORED = 'unscored';
+const NO_LINKS = 'unlinked';
 
-const unscoredIds = (quarter) =>
-  CSF_CATEGORIES.filter(({ id }) => quarter.entries[id].score === null).map(({ id }) => id);
+/** The categories each filter shows. */
+const matchFilters = (profile, quarter) => {
+  const idsWhere = (test) => CSF_CATEGORIES.filter(({ id }) => test(quarter.entries[id])).map(({ id }) => id);
+  return {
+    [ALL]: CSF_CATEGORIES.map(({ id }) => id),
+    [NOT_SCORED]: idsWhere((entry) => entry.score === null),
+    [NO_LINKS]: idsWhere((entry) => linksFor(profile, entry.subcategoryId).length === 0)
+  };
+};
 
-const EntryDetail = ({ id, category, entry, previous, previousLabel, columns, onChange, commentaryRef }) => {
+const EntryDetail = ({ id, profile, category, entry, previous, previousLabel, columns, onChange, commentaryRef, wantsLink, onLinkStarted }) => {
   const subcategory = getSubcategory(entry.subcategoryId);
 
   const handleSelection = async (subcategoryId) => {
@@ -86,17 +99,30 @@ const EntryDetail = ({ id, category, entry, previous, previousLabel, columns, on
               </p>
             )}
           </div>
+          <div className="qp-detail-wide">
+            <SubcategoryLinks
+              key={entry.subcategoryId}
+              profile={profile}
+              category={category}
+              subcategoryId={entry.subcategoryId}
+              startAdding={wantsLink}
+              onStarted={onLinkStarted}
+            />
+          </div>
         </div>
       </td>
     </tr>
   );
 };
 
-const EntryRow = ({ category, entry, previous, previousLabel, columns, isOpen, onToggle, onOpen, scrollOnMount, onChange }) => {
+const EntryRow = ({ profile, category, entry, previous, previousLabel, columns, isOpen, onToggle, onOpen, scrollOnMount, onChange }) => {
   const detailId = `qp-detail-${category.id.replace('.', '-')}`;
   const rowRef = useRef(null);
   const commentaryRef = useRef(null);
   const [wantsCommentary, setWantsCommentary] = useState(false);
+  const [wantsLink, setWantsLink] = useState(false);
+  const handleLinkStarted = useCallback(() => setWantsLink(false), []);
+  const links = linksFor(profile, entry.subcategoryId);
   const commentary = entry.commentary.trim();
   const change = previous && compareEntries(previous, entry);
 
@@ -119,6 +145,7 @@ const EntryRow = ({ category, entry, previous, previousLabel, columns, isOpen, o
             isOpen={isOpen}
             detailId={detailId}
             hasCommentary={Boolean(commentary)}
+            links={links}
             onToggle={onToggle}
           />
         </th>
@@ -163,10 +190,28 @@ const EntryRow = ({ category, entry, previous, previousLabel, columns, isOpen, o
             {commentary || 'Add commentary'}
           </button>
         </td>
+        <td className="qp-wide">
+          <button
+            type="button"
+            className={`qp-commentary-preview qp-links-preview${links.length > 0 ? '' : ' is-empty'}`}
+            aria-label={
+              links.length > 0
+                ? `Show ${entry.subcategoryId} links: ${describeCounts(links)}`
+                : `Add ${entry.subcategoryId} link`
+            }
+            onClick={() => {
+              onOpen();
+              if (links.length === 0) setWantsLink(true);
+            }}
+          >
+            {links.length > 0 ? <LinkCounts links={links} /> : 'Add link'}
+          </button>
+        </td>
       </tr>
       {isOpen && (
         <EntryDetail
           id={detailId}
+          profile={profile}
           category={category}
           entry={entry}
           previous={previous}
@@ -174,6 +219,8 @@ const EntryRow = ({ category, entry, previous, previousLabel, columns, isOpen, o
           columns={columns}
           onChange={onChange}
           commentaryRef={commentaryRef}
+          wantsLink={wantsLink}
+          onLinkStarted={handleLinkStarted}
         />
       )}
     </>
@@ -188,19 +235,24 @@ const QuarterScoring = ({ profile, quarter, initialCategory, initialFilter }) =>
   const previous = previousQuarter(profile.quarters, quarter);
   const previousLabel = previous && periodLabel(previous);
   const summary = summarizeQuarter(quarter);
-  const columns = previous ? 5 : 4;
-  const missing = unscoredIds(quarter);
+  const columns = previous ? 6 : 5;
+  const matches = matchFilters(profile, quarter);
 
   // The filter keeps the rows it matched when it was chosen, so a row does not
-  // vanish the moment it gets a score.
-  const [filter, setFilter] = useState(initialFilter === NOT_SCORED && missing.length > 0 ? NOT_SCORED : ALL);
-  const [filteredIds, setFilteredIds] = useState(missing);
-  const isShown = ({ id }) => filter === ALL || filteredIds.includes(id);
+  // vanish the moment it gets a score or a link.
+  const [filter, setFilter] = useState(() => {
+    // The filter comes from the address bar, so it may be any text.
+    const isKnown = Object.prototype.hasOwnProperty.call(matches, initialFilter);
+    return isKnown && matches[initialFilter].length > 0 ? initialFilter : ALL;
+  });
+  const [filteredIds, setFilteredIds] = useState(matches[filter]);
+  const [isImporting, setIsImporting] = useState(false);
+  const isShown = ({ id }) => filteredIds.includes(id);
   const shownIds = CSF_CATEGORIES.filter(isShown).map(({ id }) => id);
   const rows = useOpenRows(shownIds, initialCategory ? [initialCategory] : []);
 
   const chooseFilter = (next) => {
-    setFilteredIds(missing);
+    setFilteredIds(matches[next]);
     setFilter(next);
   };
 
@@ -246,13 +298,22 @@ const QuarterScoring = ({ profile, quarter, initialCategory, initialFilter }) =>
           onChange={chooseFilter}
           options={[
             { id: ALL, label: 'All', count: CSF_CATEGORIES.length },
-            { id: NOT_SCORED, label: 'Not scored', count: missing.length }
+            { id: NOT_SCORED, label: 'Not scored', count: matches[NOT_SCORED].length },
+            { id: NO_LINKS, label: 'No links', count: matches[NO_LINKS].length }
           ]}
         />
-        <button type="button" className="btn-terminal" onClick={rows.toggleAll}>
-          {rows.allOpen ? 'Collapse all' : 'Expand all'}
-        </button>
+        <div className="page-actions">
+          <button type="button" className="btn-terminal" onClick={() => setIsImporting(true)}>
+            <Upload size={14} aria-hidden="true" /> Import links
+          </button>
+          <button type="button" className="btn-terminal" onClick={rows.toggleAll}>
+            {rows.allOpen ? 'Collapse all' : 'Expand all'}
+          </button>
+        </div>
       </div>
+      {isImporting && (
+        <ImportLinksDialog profile={profile} quarter={quarter} onClose={() => setIsImporting(false)} />
+      )}
 
       <div className="card qp-table-card">
         <table className="table-professional qp-table qp-table-scoring">
@@ -266,6 +327,7 @@ const QuarterScoring = ({ profile, quarter, initialCategory, initialFilter }) =>
               <th scope="col" className="qp-col-score">Score</th>
               {previous && <th scope="col" className="qp-col-change">Since {previousLabel}</th>}
               <th scope="col" className="qp-wide">Commentary</th>
+              <th scope="col" className="qp-wide qp-col-links">Links</th>
             </tr>
           </thead>
           {CSF_FUNCTIONS.map((fn) => {
@@ -283,10 +345,12 @@ const QuarterScoring = ({ profile, quarter, initialCategory, initialFilter }) =>
                   </td>
                   {previous && <td />}
                   <td className="qp-wide" />
+                  <td className="qp-wide" />
                 </tr>
                 {categories.map((category) => (
                   <EntryRow
                     key={category.id}
+                    profile={profile}
                     category={category}
                     entry={quarter.entries[category.id]}
                     previous={previous?.entries[category.id]}
