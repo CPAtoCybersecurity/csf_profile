@@ -15,6 +15,17 @@ import { generateAuditReportMarkdown } from './auditReportMarkdown';
 import { generateExecutiveSummary } from './executiveSummaryPDF';
 import { averageScores, coverageText } from './scoringScale';
 
+// Charts have no size in jsdom, so these stand-ins show the data they are given.
+jest.mock('recharts', () => {
+  const showData = (type) => ({ data }) => <div data-testid={type}>{JSON.stringify(data)}</div>;
+  return {
+    ...jest.requireActual('recharts'),
+    ResponsiveContainer: ({ children }) => <div>{children}</div>,
+    ComposedChart: showData('ComposedChart'),
+    RadarChart: showData('RadarChart')
+  };
+});
+
 const quarter = (actualScore, targetScore, testingStatus = 'Complete') => ({ actualScore, targetScore, testingStatus, observations: '' });
 const unscored = (targetScore = 0) => quarter(0, targetScore, 'Not Started');
 
@@ -81,6 +92,7 @@ const showDashboard = (item) => {
   useUIStore.setState({ selectedAssessmentId: item.id, selectedQuarter: 2 });
   render(<MemoryRouter><Dashboard /></MemoryRouter>);
 };
+const chartData = (type) => JSON.parse(screen.getAllByTestId(type)[0].textContent);
 const row = (name) => within(screen.getAllByRole('row').find((r) => within(r).queryByRole('cell', { name })));
 const cells = (name) => row(name).getAllByRole('cell').map((cell) => cell.textContent);
 
@@ -168,6 +180,24 @@ describe('one average everywhere', () => {
     expect(report).toContain('The two averages do not cover the same controls');
     showDashboard(assessment(Q2, Q1));
     expect(screen.getByText('+0.5 vs prev quarter')).toBeInTheDocument();
+  });
+
+  it('draws no gap in the chart where the table shows no variance', () => {
+    showDashboard(assessment({
+      'GV.OC-01': quarter(6, 8),
+      'PR.AA-01': quarter(6, 0),
+      'PR.AA-02': unscored(8),
+      'DE.CM-01': unscored(7)
+    }));
+    expect(cells('PROTECT (PR)').slice(4, 7)).toEqual(['6.01 of 2 scored', '8.0', '-']);
+    const gaps = Object.fromEntries(chartData('ComposedChart').map(({ name, gap }) => [name, gap]));
+    expect(gaps).toEqual({ 'GOVERN (GV)': 2, 'PROTECT (PR)': null, 'DETECT (DE)': null });
+  });
+
+  it('leaves a gap in the radar for an unscored category instead of drawing 0', () => {
+    showDashboard(assessment());
+    const actual = Object.fromEntries(chartData('RadarChart').map((point) => [point.category, point['Actual Score']]));
+    expect(actual).toMatchObject({ 'GV.PO': 8, 'DE.CM': null });
   });
 
   it('says nothing about coverage when everything is scored', () => {
