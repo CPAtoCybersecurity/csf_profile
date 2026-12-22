@@ -20,6 +20,7 @@ import {
   Bot,
   AlertTriangle,
   History,
+  Import,
   Menu,
   X
 } from 'lucide-react';
@@ -60,6 +61,7 @@ export const NAV_GROUPS = [
       { to: '/scoring', label: 'Reference', Icon: Award },
       { to: '/history', label: 'History', Icon: History },
       { to: '/users', label: 'Users', Icon: Users },
+      { to: '/notion', label: 'Notion Import', Icon: Import },
       { to: '/ai-assistant', label: 'AI', Icon: Bot },
       // The rail has room for a label, so Settings no longer goes icon-only
       // the way it had to on the old horizontal bar.

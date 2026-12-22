@@ -371,7 +371,8 @@ const Dashboard = () => {
       const averages = row[quarterKey];
       const actual = averages.actual ?? 0;
       const target = averages.target ?? 0;
-      const gap = Math.max(0, target - actual);
+      // Null rather than 0, which the tooltip would show as a target that is met.
+      const gap = averages.isComparable ? Math.max(0, target - actual) : null;
 
       if (target > maxTarget) maxTarget = target;
 

@@ -1021,6 +1021,21 @@ const UserControls = () => {
                       )}
                     </div>
 
+                    {sanitizeExternalUrl(currentControl.notionSync?.pageUrl) && (
+                      <div>
+                        <div className="text-sm font-medium text-gray-500">Notion page</div>
+                        <a
+                          href={sanitizeExternalUrl(currentControl.notionSync.pageUrl)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 text-sm text-blue-600 hover:underline inline-flex items-center gap-1"
+                        >
+                          <ExternalLink size={14} />
+                          Open in Notion
+                        </a>
+                      </div>
+                    )}
+
                     {/* External control URL (issue #284) */}
                     <div>
                       <label className="text-sm font-medium text-gray-500">External Control URL</label>

@@ -44,6 +44,7 @@ import useMetricsStore from '../stores/metricsStore';
 import useOrgProfileStore from '../stores/orgProfileStore';
 import useInventoryStore from '../stores/inventoryStore';
 import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
+import useNotionStore from '../stores/notionStore';
 
 const stores = () => ({
   controlsStore: useControlsStore,
@@ -91,7 +92,10 @@ const OPAQUE_LEAVES = new Set([
   // shape is producer-enforced (buildPlatformRef / forkPlatformProcedure,
   // pinned in platformBank.test.js) and complete backups carry them
   // wholesale by design.
-  'assessments[].observations{}.platformProcedures'
+  'assessments[].observations{}.platformProcedures',
+  // Notion page link + per-field fingerprints. OMIT in both share modes; its
+  // only producer is notionStore.applySync.
+  'controls[].notionSync'
 ]);
 
 const isLeaf = (spec) => !spec.kind;
@@ -276,6 +280,24 @@ const seedThroughProducers = () => {
     stakeholderIds: [],
     linkedRequirementIds: [],
     externalUrl: 'https://jira.internal.example/browse/CTRL-REG-1'
+  });
+
+  useNotionStore.getState().applySync({
+    plan: {
+      items: [{
+        subcategoryId: 'GV.OC-01',
+        requirementIds: ['GV.OC-01 Ex1'],
+        controlId: 'CTRL-REG-NOTION',
+        isNew: true,
+        pageId: 'page-1',
+        pageUrl: 'https://app.notion.com/p/page-1',
+        changes: [],
+        synced: {}
+      }]
+    },
+    database: { id: 'db-1', title: 'subcategories' },
+    isApproved: () => true,
+    isIncluded: () => true
   });
 
   useFindingsStore.getState().createFinding({
