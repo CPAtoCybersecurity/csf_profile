@@ -296,10 +296,10 @@ Use this when one score per category is not enough, for example for an audit or 
 
 * **Assessments**: Choose which requirements or controls are in scope. For each one, record a current and a target score every quarter, the assessment methods used, and your observations. Test procedures from the community catalog sit beside the score.
 * **Artifacts and Findings**: Keep a register of evidence, and track each gap with its root cause, owner, due date and remediation plan.
-* **Dashboard**: See scores against targets by function and quarter, evidence coverage and priority gaps.
+* **Dashboard**: See scores against targets by function and quarter, evidence coverage and priority gaps. Averages leave out items you have not scored, and say how many they cover when that is not all of them.
 * **Reports**: Create an executive summary (PDF) or an audit report from the **Reports** menu in the toolbar.
 
-Importing controls from Notion is under review in [#404](https://github.com/CPAtoCybersecurity/csf_profile/pull/404).
+To import controls from a Notion database, see [Notion import](#notion-import-server-side-token).
 
 ### AI Assistant (Optional)
 
