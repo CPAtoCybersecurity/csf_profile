@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import { applyPlugin } from 'jspdf-autotable';
+import { evidenceCoverage } from './evidenceCoverage';
 import { averageScores, coverageText, getScoringScale, isTooMuch, CMMI_LEVELS } from './scoringScale';
 
 // jspdf-autotable v5 no longer patches jsPDF on import; without this the
@@ -157,7 +158,6 @@ export const generateExecutiveSummary = ({
       function: resolveFunction(itemId),
       quarter: qData,
       gap: (qData.targetScore ?? 0) - (qData.actualScore ?? 0),
-      linkedArtifacts: obs.linkedArtifacts || [],
     };
   });
 
@@ -192,15 +192,8 @@ export const generateExecutiveSummary = ({
       function: FUNCTION_SHORT[i.function] || i.function,
     }));
 
-  // Evidence coverage: items with at least one linked artifact / total items
-  // Uses same logic as EvidenceTracker component for consistency
-  const itemsWithEvidence = items.filter((i) => {
-    return (i.linkedArtifacts || []).length > 0;
-  });
-  const evidenceCoverage =
-    items.length > 0
-      ? Math.round((itemsWithEvidence.length / items.length) * 100)
-      : 0;
+  const evidence = evidenceCoverage(assessment);
+  const evidencePercent = Math.round(evidence.percent);
 
   // Findings summary
   const allFindings = findings || [];
@@ -222,8 +215,14 @@ export const generateExecutiveSummary = ({
   let curY = 15;
 
   // Header bar
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  const nameLines = doc.splitTextToSize(`Assessment: ${assessment.name}`, contentWidth);
+  const datesY = 19 + nameLines.length * 4.5;
+  const headerHeight = datesY + 4.5;
+
   doc.setFillColor(30, 64, 175); // blue-800
-  doc.rect(0, 0, pageWidth, 28, 'F');
+  doc.rect(0, 0, pageWidth, headerHeight, 'F');
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(16);
@@ -236,11 +235,11 @@ export const generateExecutiveSummary = ({
     ? new Date(assessment.createdDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
     : 'N/A';
   const generatedStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-  doc.text(`Assessment: ${assessment.name}`, marginL, 21);
+  nameLines.forEach((line, i) => doc.text(line, marginL, 19 + i * 4.5));
   const quarterLabel = assessment.year ? `Q${selectedQuarter} ${assessment.year}` : `Q${selectedQuarter}`;
-  doc.text(`Created: ${createdStr}  |  Generated: ${generatedStr}  |  Quarter: ${quarterLabel}`, pageWidth - marginR, 21, { align: 'right' });
+  doc.text(`Created: ${createdStr}  |  Generated: ${generatedStr}  |  Quarter: ${quarterLabel}`, marginL, datesY);
 
-  curY = 36;
+  curY = headerHeight + 8;
 
   // ── Overall Score ────────────────────────────────────────────────────────────
 
@@ -402,14 +401,14 @@ export const generateExecutiveSummary = ({
   // Progress bar
   const barWidth = contentWidth;
   const barHeight = 8;
-  const fillWidth = (evidenceCoverage / 100) * barWidth;
+  const fillWidth = (evidencePercent / 100) * barWidth;
 
   doc.setFillColor(226, 232, 240); // slate-200 (background)
   doc.roundedRect(marginL, curY, barWidth, barHeight, 2, 2, 'F');
 
-  const coverageColor = evidenceCoverage >= 70
+  const coverageColor = evidencePercent >= 70
     ? [34, 197, 94]  // green
-    : evidenceCoverage >= 40
+    : evidencePercent >= 40
     ? [234, 179, 8]  // yellow
     : [239, 68, 68]; // red
   doc.setFillColor(...coverageColor);
@@ -422,7 +421,7 @@ export const generateExecutiveSummary = ({
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(71, 85, 105); // slate-600
   doc.text(
-    `Evidence Coverage: ${evidenceCoverage}%  (${itemsWithEvidence.length} of ${items.length} items have linked artifacts)`,
+    `Evidence Coverage: ${evidencePercent}%  (${evidence.withEvidence} of ${evidence.total} items have linked artifacts)`,
     marginL,
     curY
   );

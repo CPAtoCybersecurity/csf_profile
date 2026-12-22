@@ -36,6 +36,7 @@ import useFindingsStore from '../stores/findingsStore';
 import useArtifactStore from '../stores/artifactStore';
 import KPICard from '../components/KPICard';
 import { generateAuditReportMarkdown } from '../utils/auditReportMarkdown';
+import { evidenceCoverage } from '../utils/evidenceCoverage';
 import { filterByScope } from '../utils/assessmentScope';
 import EvidenceTracker from '../components/EvidenceTracker';
 
@@ -571,18 +572,8 @@ const Dashboard = () => {
     // 2. In-Scope Items — count of scopeIds
     const inScopeCount = selectedAssessment.scopeIds?.length || 0;
 
-    // 3. Evidence Coverage — % of in-scope items with at least one artifact
-    // (only this assessment's artifacts count — issue #297)
-    const controlsWithArtifacts = new Set(
-      filterByScope(artifacts, selectedAssessment.id)
-        .filter(a => a.controlId)
-        .map(a => a.controlId)
-    );
-    const scopeIds = selectedAssessment.scopeIds || [];
-    const coveredCount = scopeIds.filter(id => controlsWithArtifacts.has(id)).length;
-    const evidencePct = inScopeCount > 0
-      ? `${Math.round((coveredCount / inScopeCount) * 100)}%`
-      : '--';
+    // 3. Evidence Coverage — % of in-scope items with an artifact attached
+    const evidence = evidenceCoverage(selectedAssessment);
 
     // 4. Open Findings — status !== 'Resolved', scoped to this assessment (issue #297)
     const openCount = filterByScope(findings, selectedAssessment.id)
@@ -592,13 +583,13 @@ const Dashboard = () => {
       overallScore: { value: overall === null ? '--' : formatScore(overall), trend: overallTrend },
       inScopeItems: { value: inScopeCount, trend: null },
       evidenceCoverage: {
-        value: evidencePct,
-        subtitle: inScopeCount > 0 ? `${coveredCount} of ${inScopeCount} in-scope items` : null,
+        value: evidence.total > 0 ? `${Math.round(evidence.percent)}%` : '--',
+        subtitle: evidence.total > 0 ? `${evidence.withEvidence} of ${evidence.total} in-scope items` : null,
         trend: null,
       },
       openFindings: { value: openCount, trend: null },
     };
-  }, [selectedAssessment, dashboardData, overallAverages, selectedQuarter, artifacts, findings, scoringScale]);
+  }, [selectedAssessment, dashboardData, overallAverages, selectedQuarter, findings, scoringScale]);
   // ── End KPI Cards ──────────────────────────────────────────────────────────
 
   // ── Portfolio Overview ─────────────────────────────────────────────────────
@@ -717,7 +708,7 @@ const Dashboard = () => {
             <KPICard
               title="Evidence Coverage"
               value={kpiData.evidenceCoverage.value}
-              subtitle={kpiData.evidenceCoverage.subtitle || 'In-scope items with artifact records linked'}
+              subtitle={kpiData.evidenceCoverage.subtitle || 'In-scope items with an artifact attached'}
               trend={kpiData.evidenceCoverage.trend}
               darkMode={darkMode}
             />
@@ -1347,7 +1338,6 @@ const Dashboard = () => {
                     requirements,
                     // Only this assessment's records belong in its report (issue #297)
                     findings: filterByScope(findings, selectedAssessment?.id),
-                    artifacts: filterByScope(artifacts, selectedAssessment?.id),
                     selectedQuarter,
                     reportMetadata: auditMetadata,
                   });

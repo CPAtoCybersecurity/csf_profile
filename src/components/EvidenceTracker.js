@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { ShieldCheck } from 'lucide-react';
+import { evidenceCoverage } from '../utils/evidenceCoverage';
 
 // Map ID prefix to function display label
 const FUNCTION_MAP = {
@@ -23,48 +24,22 @@ const FUNCTION_ORDER = ['GV', 'ID', 'PR', 'DE', 'RS', 'RC'];
  *                 but kept for future drill-down features)
  */
 const EvidenceTracker = ({ assessment, artifacts }) => {
-  const scopeIds = assessment?.scopeIds || [];
-  const observations = assessment?.observations || {};
+  const { withEvidence, total, percent } = evidenceCoverage(assessment);
+  const percentage = Math.round(percent);
 
-  // Overall coverage calculation
-  const { withEvidence, total, percentage } = useMemo(() => {
-    const total = scopeIds.length;
-    const withEvidence = scopeIds.filter((id) => {
-      const obs = observations[id];
-      return obs?.linkedArtifacts?.length > 0;
-    }).length;
-    const percentage =
-      total > 0 ? Math.round((withEvidence / total) * 100) : 0;
-    return { withEvidence, total, percentage };
-  }, [scopeIds, observations]);
-
-  // Per-function breakdown
   const functionBreakdown = useMemo(() => {
-    // Group scopeIds by 2-char prefix
     const groups = {};
-    scopeIds.forEach((id) => {
+    (assessment?.scopeIds || []).forEach((id) => {
       const prefix = id.substring(0, 2).toUpperCase();
-      if (!groups[prefix]) groups[prefix] = { total: 0, withEvidence: 0 };
-      groups[prefix].total += 1;
-      const obs = observations[id];
-      if (obs?.linkedArtifacts?.length > 0) {
-        groups[prefix].withEvidence += 1;
-      }
+      (groups[prefix] = groups[prefix] || []).push(id);
     });
 
     // Return in defined order, skipping prefixes with no items
     return FUNCTION_ORDER.filter((prefix) => groups[prefix]).map((prefix) => {
-      const { total, withEvidence } = groups[prefix];
-      const pct = total > 0 ? Math.round((withEvidence / total) * 100) : 0;
-      return {
-        prefix,
-        label: FUNCTION_MAP[prefix] || prefix,
-        total,
-        withEvidence,
-        pct,
-      };
+      const { withEvidence, total, percent } = evidenceCoverage(assessment, groups[prefix]);
+      return { prefix, label: FUNCTION_MAP[prefix] || prefix, total, withEvidence, pct: Math.round(percent) };
     });
-  }, [scopeIds, observations]);
+  }, [assessment]);
 
   // Color utility based on percentage
   const barColor = (pct) => {
