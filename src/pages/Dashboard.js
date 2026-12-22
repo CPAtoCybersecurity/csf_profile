@@ -573,7 +573,7 @@ const Dashboard = () => {
     const inScopeCount = selectedAssessment.scopeIds?.length || 0;
 
     // 3. Evidence Coverage — % of in-scope items with an artifact attached
-    const evidence = evidenceCoverage(selectedAssessment);
+    const evidence = evidenceCoverage(selectedAssessment, artifacts);
 
     // 4. Open Findings — status !== 'Resolved', scoped to this assessment (issue #297)
     const openCount = filterByScope(findings, selectedAssessment.id)
@@ -589,7 +589,7 @@ const Dashboard = () => {
       },
       openFindings: { value: openCount, trend: null },
     };
-  }, [selectedAssessment, dashboardData, overallAverages, selectedQuarter, findings, scoringScale]);
+  }, [selectedAssessment, dashboardData, overallAverages, selectedQuarter, artifacts, findings, scoringScale]);
   // ── End KPI Cards ──────────────────────────────────────────────────────────
 
   // ── Portfolio Overview ─────────────────────────────────────────────────────
@@ -1338,6 +1338,7 @@ const Dashboard = () => {
                     requirements,
                     // Only this assessment's records belong in its report (issue #297)
                     findings: filterByScope(findings, selectedAssessment?.id),
+                    artifacts,
                     selectedQuarter,
                     reportMetadata: auditMetadata,
                   });

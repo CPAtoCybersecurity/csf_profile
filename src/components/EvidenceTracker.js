@@ -20,11 +20,10 @@ const FUNCTION_ORDER = ['GV', 'ID', 'PR', 'DE', 'RS', 'RC'];
  *
  * Props:
  *   assessment  — the selected assessment object (from assessmentsStore)
- *   artifacts   — artifact array from artifactStore (unused for calculations
- *                 but kept for future drill-down features)
+ *   artifacts   — every artifact from artifactStore, to skip deleted ones
  */
 const EvidenceTracker = ({ assessment, artifacts }) => {
-  const { withEvidence, total, percent } = evidenceCoverage(assessment);
+  const { withEvidence, total, percent } = evidenceCoverage(assessment, artifacts);
   const percentage = Math.round(percent);
 
   const functionBreakdown = useMemo(() => {
@@ -36,10 +35,10 @@ const EvidenceTracker = ({ assessment, artifacts }) => {
 
     // Return in defined order, skipping prefixes with no items
     return FUNCTION_ORDER.filter((prefix) => groups[prefix]).map((prefix) => {
-      const { withEvidence, total, percent } = evidenceCoverage(assessment, groups[prefix]);
+      const { withEvidence, total, percent } = evidenceCoverage(assessment, artifacts, groups[prefix]);
       return { prefix, label: FUNCTION_MAP[prefix] || prefix, total, withEvidence, pct: Math.round(percent) };
     });
-  }, [assessment]);
+  }, [assessment, artifacts]);
 
   // Color utility based on percentage
   const barColor = (pct) => {

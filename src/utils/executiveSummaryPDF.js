@@ -192,7 +192,7 @@ export const generateExecutiveSummary = ({
       function: FUNCTION_SHORT[i.function] || i.function,
     }));
 
-  const evidence = evidenceCoverage(assessment);
+  const evidence = evidenceCoverage(assessment, artifacts);
   const evidencePercent = Math.round(evidence.percent);
 
   // Findings summary

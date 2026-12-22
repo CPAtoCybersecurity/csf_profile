@@ -187,6 +187,7 @@ const sortByPriority = (a, b) => {
  * @param {Object} params.assessment - Assessment object from assessmentsStore
  * @param {Array} params.requirements - Requirements array from requirementsStore
  * @param {Array} params.findings - Findings array from findingsStore
+ * @param {Array} params.artifacts - All artifacts from artifactStore
  * @param {number} params.selectedQuarter - Quarter number 1-4
  * @param {Object} params.reportMetadata - Report metadata fields
  */
@@ -194,6 +195,7 @@ export const generateAuditReportMarkdown = ({
   assessment,
   requirements,
   findings,
+  artifacts,
   selectedQuarter,
   reportMetadata: {
     reportNumber,
@@ -347,7 +349,7 @@ export const generateAuditReportMarkdown = ({
   };
 
   // ── Step 7: Compute evidence coverage ────────────────────────────────
-  const evidencePercent = evidenceCoverage(assessment).percent.toFixed(1);
+  const evidencePercent = evidenceCoverage(assessment, artifacts).percent.toFixed(1);
 
   // ── Step 8: Top 3 risks from priority gaps ───────────────────────────
   const topRisks = [...controlData]

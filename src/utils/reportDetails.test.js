@@ -4,16 +4,20 @@
  * organization name.
  */
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import jsPDF from 'jspdf';
 import Dashboard from '../pages/Dashboard';
-import useArtifactStore from '../stores/artifactStore';
+import useArtifactStore, { SEEDED_ARTIFACTS } from '../stores/artifactStore';
 import useAssessmentsStore from '../stores/assessmentsStore';
+import { COMPREHENSIVE_ASSESSMENT_ID } from '../stores/comprehensiveAssessmentData';
 import useRequirementsStore from '../stores/requirementsStore';
 import useUIStore from '../stores/uiStore';
 import { generateAuditReportMarkdown } from './auditReportMarkdown';
 import { evidenceCoverage } from './evidenceCoverage';
+import { DATABASE_STORES } from './backup';
+import { exportAllDataJSON, buildShareableExport } from './dataExport';
+import { importCompleteDatabase } from './dataImport';
 import { generateExecutiveSummary } from './executiveSummaryPDF';
 
 const SCORED = { actualScore: 5, targetScore: 6, observations: '', testingStatus: 'Complete' };
@@ -36,16 +40,20 @@ const assessment = (overrides = {}) => ({
 });
 // Names PR.AA-02 in its Control ID, but is attached to the other two items.
 const artifacts = [{ id: 'a1', artifactId: 'AR-1', name: 'Security policy', controlId: 'PR.AA-02', assessmentId: 'ASM-1' }];
+const currentArtifacts = () => useArtifactStore.getState().artifacts;
+const withEvidence = () => evidenceCoverage(useAssessmentsStore.getState().assessments[0], currentArtifacts()).withEvidence;
 
 const auditReport = (item, organizationName = '') => generateAuditReportMarkdown({
-  assessment: item, requirements: [], findings: [], artifacts, selectedQuarter: 1, reportMetadata: { organizationName }
+  assessment: item, requirements: [], findings: [], artifacts: currentArtifacts(), selectedQuarter: 1, reportMetadata: { organizationName }
 });
 
 /** Every line of text in the PDF header, with its position and width in mm. */
 const pdfHeader = (item) => {
   let doc;
   jsPDF.API.save = function save() { doc = this; return this; };
-  generateExecutiveSummary({ assessment: item, requirements: [], findings: [], artifacts, selectedQuarter: 1 });
+  generateExecutiveSummary({
+    assessment: item, requirements: [], findings: [], artifacts: currentArtifacts(), selectedQuarter: 1
+  });
   const { scaleFactor } = doc.internal;
   doc.setFont('helvetica', 'normal').setFontSize(9);
   const lines = [...doc.output().matchAll(/([\d.]+) ([\d.]+) Td\s*\((.*)\) Tj/g)].map(([, x, y, raw]) => {
@@ -60,6 +68,9 @@ const pdfHeader = (item) => {
 };
 
 beforeEach(() => {
+  useArtifactStore.setState({ artifacts });
+  useRequirementsStore.setState({ requirements: [] });
+  useAssessmentsStore.setState({ assessments: [assessment()], currentAssessmentId: 'ASM-1' });
   URL.createObjectURL = () => 'blob:report';
   URL.revokeObjectURL = () => {};
   jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -71,17 +82,14 @@ afterEach(() => {
 
 describe('evidence coverage', () => {
   it('counts items with an artifact attached, and handles an empty scope', () => {
-    expect(evidenceCoverage(assessment())).toMatchObject({ withEvidence: 2, total: 3 });
-    expect(evidenceCoverage(assessment(), ['PR.AA-01', 'PR.AA-02'])).toEqual({ withEvidence: 1, total: 2, percent: 50 });
-    expect(evidenceCoverage({ scopeIds: ['GV.OC-01'] })).toEqual({ withEvidence: 0, total: 1, percent: 0 });
-    expect(evidenceCoverage(undefined)).toEqual({ withEvidence: 0, total: 0, percent: 0 });
+    expect(evidenceCoverage(assessment(), artifacts)).toMatchObject({ withEvidence: 2, total: 3 });
+    expect(evidenceCoverage(assessment(), artifacts, ['PR.AA-01', 'PR.AA-02'])).toEqual({ withEvidence: 1, total: 2, percent: 50 });
+    expect(evidenceCoverage({ scopeIds: ['GV.OC-01'] }, artifacts)).toEqual({ withEvidence: 0, total: 1, percent: 0 });
+    expect(evidenceCoverage(undefined, undefined)).toEqual({ withEvidence: 0, total: 0, percent: 0 });
   });
 
   it('is the same on the Dashboard card, in its panel and in both reports', () => {
-    const item = assessment();
-    useArtifactStore.setState({ artifacts });
-    useRequirementsStore.setState({ requirements: [] });
-    useAssessmentsStore.setState({ assessments: [item], currentAssessmentId: item.id });
+    const item = useAssessmentsStore.getState().assessments[0];
     useUIStore.setState({ selectedAssessmentId: item.id, selectedQuarter: 1 });
     render(<MemoryRouter><Dashboard /></MemoryRouter>);
 
@@ -91,6 +99,76 @@ describe('evidence coverage', () => {
     expect(pdfHeader(item).text).toContain('Evidence Coverage: 67%  \\(2 of 3 items have linked artifacts\\)');
     expect(auditReport(item)).toContain('- **Evidence Coverage:** 66.7% of controls have linked artifacts');
     expect(auditReport(item)).toContain('| **Evidence Coverage** | 66.7% |');
+
+    act(() => useArtifactStore.getState().deleteArtifact('a1'));
+    expect(screen.getByText('0 of 3 in-scope items')).toBeInTheDocument();
+    expect(screen.getByText('0 of 3 in-scope items with evidence documented')).toBeInTheDocument();
+    expect(pdfHeader(item).text).toContain('Evidence Coverage: 0%  \\(0 of 3 items have linked artifacts\\)');
+    expect(auditReport(item)).toContain('| **Evidence Coverage** | 0.0% |');
+    expect(useAssessmentsStore.getState().assessments[0]).toBe(item);
+  });
+
+  it('keeps an item whose other artifact still exists', () => {
+    useArtifactStore.getState().addArtifact({ id: 'a2', name: 'Access review' });
+    useArtifactStore.getState().deleteArtifact('a1');
+    expect(withEvidence()).toBe(1);
+  });
+
+  it('counts an artifact attached from another assessment', () => {
+    useArtifactStore.setState({ artifacts: [{ ...artifacts[0], assessmentId: 'ASM-2' }] });
+    expect(withEvidence()).toBe(2);
+    expect(auditReport(assessment())).toContain('| **Evidence Coverage** | 66.7% |');
+  });
+
+  it('counts a renamed artifact until it is deleted', () => {
+    const { updateArtifact, deleteArtifact } = useArtifactStore.getState();
+    const form = { ...artifacts[0] };
+    updateArtifact('a1', { ...form, name: 'Information security policy' });
+    updateArtifact('a1', { ...form, name: 'Security policy 2027' });
+    updateArtifact('a1', { status: 'ACTIVE' });
+    expect(currentArtifacts()[0]).toMatchObject({
+      name: 'Security policy 2027', previousNames: ['Security policy', 'Information security policy']
+    });
+    expect(withEvidence()).toBe(2);
+    deleteArtifact('a1');
+    expect(withEvidence()).toBe(0);
+  });
+
+  it('counts deleted and renamed artifacts again after a backup is restored', () => {
+    const { updateArtifact, deleteArtifact } = useArtifactStore.getState();
+    const restore = (backup) => importCompleteDatabase(JSON.parse(backup), DATABASE_STORES, { backupFirst: false });
+    const original = JSON.stringify(exportAllDataJSON(DATABASE_STORES));
+    updateArtifact('a1', { name: 'Security policy 2027' });
+    const renamed = JSON.stringify(exportAllDataJSON(DATABASE_STORES));
+
+    deleteArtifact('a1');
+    expect(withEvidence()).toBe(0);
+    restore(renamed);
+    expect(currentArtifacts()[0].name).toBe('Security policy 2027');
+    expect(withEvidence()).toBe(2);
+
+    deleteArtifact('a1');
+    restore(original);
+    expect(currentArtifacts()[0].name).toBe('Security policy');
+    expect(withEvidence()).toBe(2);
+  });
+
+  it('shares a former name only when a shared evaluation still uses it', () => {
+    const { updateArtifact, addArtifact } = useArtifactStore.getState();
+    updateArtifact('a1', { name: 'Security policy 2027' });
+    addArtifact({ id: 'a2', name: 'Confidential customer audit' });
+    updateArtifact('a2', { name: 'Customer audit' });
+    [false, true].forEach((includePrivate) => {
+      const { data } = buildShareableExport(DATABASE_STORES, { includePrivate });
+      expect(data.artifacts.map(({ previousNames }) => previousNames)).toEqual([['Security policy'], undefined]);
+      expect(evidenceCoverage(data.assessments[0], data.artifacts).withEvidence).toBe(2);
+    });
+  });
+
+  it('is 104 of 105 for the Alma Security sample', () => {
+    const { assessments } = useAssessmentsStore.getInitialState();
+    const sample = assessments.find(({ id }) => id === COMPREHENSIVE_ASSESSMENT_ID);
+    expect(evidenceCoverage(sample, SEEDED_ARTIFACTS)).toMatchObject({ withEvidence: 104, total: 105 });
   });
 });
 

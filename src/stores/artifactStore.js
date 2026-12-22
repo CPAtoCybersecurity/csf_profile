@@ -182,14 +182,18 @@ const useArtifactStore = create(
         return newArtifact.id;
       },
 
-      // Update artifact
+      // Update artifact. Evaluations refer to artifacts by name, so a rename
+      // keeps the old name on the artifact, or it would look deleted to them.
       updateArtifact: (id, updates) => {
         set((state) => ({
-          artifacts: state.artifacts.map(artifact =>
-            artifact.id === id
-              ? { ...artifact, ...updates, lastModified: new Date().toISOString() }
-              : artifact
-          )
+          artifacts: state.artifacts.map(artifact => {
+            if (artifact.id !== id) return artifact;
+            const next = { ...artifact, ...updates, lastModified: new Date().toISOString() };
+            if (artifact.name && next.name !== artifact.name) {
+              next.previousNames = [...new Set([...(artifact.previousNames || []), artifact.name])];
+            }
+            return next;
+          })
         }));
       },
 
