@@ -954,7 +954,7 @@ const Artifacts = () => {
                         href={sanitizeExternalUrl(selectedArtifact.link)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                        className="text-sm text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 break-all"
                       >
                         <LinkIcon size={14} />
                         {selectedArtifact.link}

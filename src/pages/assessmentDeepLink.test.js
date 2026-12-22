@@ -7,7 +7,7 @@
  * produces the URL, and the `?selected=` handler that consumes it.
  */
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import * as confirm from '../components/ui/confirm';
 import { MemoryRouter } from 'react-router-dom';
 import Assessments from './Assessments';
@@ -58,6 +58,9 @@ beforeEach(() => {
     currentAssessmentId: null
   });
 });
+
+// The page acts once the confirmation resolves.
+const settled = () => waitFor(() => expect(confirm.confirmAction).toHaveBeenCalled());
 
 describe('Assessments list — evaluation cards are links', () => {
   test('each evaluation renders an anchor addressing itself', () => {
@@ -119,7 +122,8 @@ describe('Assessments deep link — ?selected=<id>', () => {
     renderAt('/assessments');
 
     fireEvent.click(screen.getByTitle('Clone assessment'));
-    await act(async () => { fireEvent.click(screen.getByTitle('Delete assessment')); });
+    fireEvent.click(screen.getByTitle('Delete assessment'));
+    await settled();
     expect(confirmSpy).toHaveBeenCalled();
 
     expect(screen.getByText(/Control Evaluations/i)).toBeInTheDocument();

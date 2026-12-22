@@ -1530,7 +1530,7 @@ nav a:active { text-decoration: none !important; }
 .focus\:border-blue-500:focus { border-color: var(--accent); }
 
 /* --- Missing utility classes (hand-rolled utility layer had no equivalents) --- */
-.overflow-x-auto { overflow-x: auto; }
+.overflow-x-auto { overflow-x: auto; position: relative; }
 .overflow-y-auto { overflow-y: auto; }
 .hidden { display: none; }
 .gap-y-2 { row-gap: 0.5rem; }
@@ -2233,7 +2233,6 @@ input[type='color'].field { height: 40px; cursor: pointer; }
 .list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .page > .list-toolbar { margin: 0 0 16px; }
 .list-table-inner { min-width: 860px; }
-.has-detail .list-table-inner { min-width: 0; }
 .pagination { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-secondary); }
 .sort-button {
   display: inline-flex;
@@ -2252,14 +2251,15 @@ input[type='color'].field { height: 40px; cursor: pointer; }
 .provider-option[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .dashboard-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .dashboard-status { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 32px; align-items: center; }
-.dashboard-split > *, .dashboard-status > * { min-width: 0; overflow-x: auto; }
+.dashboard-radar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; }
+.dashboard-split > *, .dashboard-status > *, .dashboard-radar > * { min-width: 0; overflow-x: auto; }
 .split-even { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; }
 
 @media (min-width: 1700px) {
   .dashboard-split { grid-template-columns: auto minmax(0, 1fr); }
 }
 @media (max-width: 1023px) {
-  .dashboard-status { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-status, .dashboard-radar { grid-template-columns: minmax(0, 1fr); }
 }
 
 fieldset { min-width: 0; margin: 0; padding: 0; border: none; }
@@ -2272,6 +2272,8 @@ fieldset > legend { padding: 0; margin-bottom: 8px; }
   .list-page-body { padding: 16px; }
   .split-even { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   .split-even > * { min-height: 320px; }
+  .split-flow { display: block; }
+  .split-flow > * { overflow: visible; }
   .split-list.has-detail { display: none; }
   .split-detail { width: 100% !important; min-width: 0 !important; }
 }

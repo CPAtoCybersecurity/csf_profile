@@ -8,7 +8,7 @@ import { currentPeriod, periodKey } from '../utils/quarterlyProfile';
 
 const store = () => useQuarterlyProfileStore.getState();
 const renderPage = () => render(<MemoryRouter><Overview /></MemoryRouter>);
-const card = (name) => within(screen.getByRole('region', { name }));
+const card = (name) => screen.getByRole('region', { name });
 
 const seed = () => {
   const { id } = store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
@@ -38,19 +38,19 @@ test('shows the score, the change, movers, gaps and commentary', () => {
   renderPage();
 
   const overall = card(/^Overall score, Q2 2026/);
-  expect(overall.getByText('2 of 22 categories scored')).toBeInTheDocument();
-  expect(overall.getByText(/across 2 comparable categories/)).toBeInTheDocument();
+  expect(within(overall).getByText('2 of 22 categories scored')).toBeInTheDocument();
+  expect(within(overall).getByText(/across 2 comparable categories/)).toBeInTheDocument();
 
   const functions = card('Score by function');
-  expect(within(functions.getByRole('row', { name: /^Protect/ })).getByText('2 of 5')).toBeInTheDocument();
+  expect(within(within(functions).getByRole('row', { name: /^Protect/ })).getByText('2 of 5')).toBeInTheDocument();
 
-  const movers = card(/^Biggest movers since Q1 2026/).getAllByRole('listitem');
+  const movers = within(card(/^Biggest movers since Q1 2026/)).getAllByRole('listitem');
   expect(movers[0]).toHaveTextContent('PR.AT');
   expect(movers[0]).toHaveTextContent('Drills run monthly');
   expect(movers[1]).toHaveTextContent('PR.DS');
 
-  expect(card(/^Not scored in Q2 2026/).getAllByRole('listitem')).toHaveLength(20);
-  expect(card(/^Latest commentary, Q2 2026/).getByText('New training platform')).toBeInTheDocument();
+  expect(within(card(/^Not scored in Q2 2026/)).getAllByRole('listitem')).toHaveLength(20);
+  expect(within(card(/^Latest commentary, Q2 2026/)).getByText('New training platform')).toBeInTheDocument();
 });
 
 test('starts the current quarter when the profile is behind', () => {

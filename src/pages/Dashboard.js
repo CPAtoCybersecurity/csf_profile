@@ -989,9 +989,9 @@ const Dashboard = () => {
               <h2 className="text-lg font-semibold">CSF Subcategories (Q{selectedQuarter})</h2>
             </div>
 
-            <div className="flex gap-6">
+            <div className="dashboard-radar">
               {/* Subcategory Table */}
-              <div className="flex-shrink-0">
+              <div>
                 <table className="border-collapse">
                   <thead>
                     <tr className="bg-gray-100">
@@ -1064,7 +1064,7 @@ const Dashboard = () => {
               </div>
 
               {/* Radar Chart */}
-              <div className="flex-1 min-w-0">
+              <div>
                 <div className="text-center mb-2">
                   <h3 className="text-base font-semibold text-gray-700">CSF Subcategories; Q{selectedQuarter}</h3>
                 </div>
@@ -1511,71 +1511,73 @@ const Dashboard = () => {
             No gaps detected — all scores meet or exceed targets.
           </p>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className={`text-xs border-b ${darkMode ? 'text-gray-400 border-gray-600' : 'text-gray-500 border-gray-200'}`}>
-                <th className="text-left py-2 px-3">Rank</th>
-                <th className="text-left py-2 px-3">ID</th>
-                <th className="text-left py-2 px-3">Function</th>
-                <th className="text-right py-2 px-3">Actual</th>
-                <th className="text-right py-2 px-3">Target</th>
-                <th className="text-right py-2 px-3">Gap</th>
-                <th className="text-right py-2 px-3">Priority Score</th>
-              </tr>
-            </thead>
-            <tbody>
-              {priorityGaps.map((row, index) => {
-                let scoreClass;
-                if (row.priorityScore >= 3.0 * (scoringScale / 10)) {
-                  scoreClass = darkMode
-                    ? 'text-red-400 bg-red-900/30'
-                    : 'text-red-600 bg-red-50';
-                } else if (row.priorityScore >= 2.0 * (scoringScale / 10)) {
-                  scoreClass = darkMode
-                    ? 'text-orange-400 bg-orange-900/30'
-                    : 'text-orange-600 bg-orange-50';
-                } else if (row.priorityScore >= 1.0 * (scoringScale / 10)) {
-                  scoreClass = darkMode
-                    ? 'text-yellow-400 bg-yellow-900/30'
-                    : 'text-yellow-600 bg-yellow-50';
-                } else {
-                  scoreClass = darkMode
-                    ? 'text-green-400 bg-green-900/30'
-                    : 'text-green-600 bg-green-50';
-                }
-                return (
-                  <tr
-                    key={`${row.itemId}-${index}`}
-                    className={`border-b ${darkMode ? 'border-gray-700 hover:bg-gray-700/50' : 'border-gray-100 hover:bg-gray-50'}`}
-                  >
-                    <td className={`py-2 px-3 font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                      {index + 1}
-                    </td>
-                    <td className={`py-2 px-3 font-mono text-xs ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                      {row.itemId}
-                    </td>
-                    <td className={`py-2 px-3 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                      {row.function}
-                    </td>
-                    <td className={`py-2 px-3 text-right font-semibold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                      {formatScore(row.actual)}
-                    </td>
-                    <td className={`py-2 px-3 text-right ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                      {formatScore(row.target)}
-                    </td>
-                    <td className={`py-2 px-3 text-right font-semibold text-red-500 dark:text-red-400`}>
-                      {formatScore(row.gap)}
-                    </td>
-                    <td className="py-2 px-3 text-right">
-                      <span className={`inline-block px-2 py-0.5 rounded font-semibold text-xs ${scoreClass}`}>
-                        {row.priorityScore.toFixed(2)}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className={`text-xs border-b ${darkMode ? 'text-gray-400 border-gray-600' : 'text-gray-500 border-gray-200'}`}>
+                  <th className="text-left py-2 px-3">Rank</th>
+                  <th className="text-left py-2 px-3">ID</th>
+                  <th className="text-left py-2 px-3">Function</th>
+                  <th className="text-right py-2 px-3">Actual</th>
+                  <th className="text-right py-2 px-3">Target</th>
+                  <th className="text-right py-2 px-3">Gap</th>
+                  <th className="text-right py-2 px-3">Priority Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {priorityGaps.map((row, index) => {
+                  let scoreClass;
+                  if (row.priorityScore >= 3.0 * (scoringScale / 10)) {
+                    scoreClass = darkMode
+                      ? 'text-red-400 bg-red-900/30'
+                      : 'text-red-600 bg-red-50';
+                  } else if (row.priorityScore >= 2.0 * (scoringScale / 10)) {
+                    scoreClass = darkMode
+                      ? 'text-orange-400 bg-orange-900/30'
+                      : 'text-orange-600 bg-orange-50';
+                  } else if (row.priorityScore >= 1.0 * (scoringScale / 10)) {
+                    scoreClass = darkMode
+                      ? 'text-yellow-400 bg-yellow-900/30'
+                      : 'text-yellow-600 bg-yellow-50';
+                  } else {
+                    scoreClass = darkMode
+                      ? 'text-green-400 bg-green-900/30'
+                      : 'text-green-600 bg-green-50';
+                  }
+                  return (
+                    <tr
+                      key={`${row.itemId}-${index}`}
+                      className={`border-b ${darkMode ? 'border-gray-700 hover:bg-gray-700/50' : 'border-gray-100 hover:bg-gray-50'}`}
+                    >
+                      <td className={`py-2 px-3 font-medium ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+                        {index + 1}
+                      </td>
+                      <td className={`py-2 px-3 font-mono text-xs ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
+                        {row.itemId}
+                      </td>
+                      <td className={`py-2 px-3 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+                        {row.function}
+                      </td>
+                      <td className={`py-2 px-3 text-right font-semibold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
+                        {formatScore(row.actual)}
+                      </td>
+                      <td className={`py-2 px-3 text-right ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+                        {formatScore(row.target)}
+                      </td>
+                      <td className={`py-2 px-3 text-right font-semibold text-red-500 dark:text-red-400`}>
+                        {formatScore(row.gap)}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <span className={`inline-block px-2 py-0.5 rounded font-semibold text-xs ${scoreClass}`}>
+                          {row.priorityScore.toFixed(2)}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

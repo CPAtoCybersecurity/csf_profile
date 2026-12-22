@@ -1,6 +1,6 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as confirm from '../components/ui/confirm';
 import QuarterlyProfile from './QuarterlyProfile';
 import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
@@ -73,10 +73,10 @@ test('asks before a subcategory change discards a score', async () => {
   renderPage();
   openRow('PR.DS');
 
-  const choose = (value) =>
-    act(async () => {
-      fireEvent.change(screen.getByLabelText('PR.DS selected subcategory'), { target: { value } });
-    });
+  const choose = async (value) => {
+    fireEvent.change(screen.getByLabelText('PR.DS selected subcategory'), { target: { value } });
+    await waitFor(() => expect(ask).toHaveBeenCalled());
+  };
   await choose('PR.DS-11');
   expect(screen.getByLabelText('PR.DS selected subcategory')).toHaveValue('PR.DS-01');
 

@@ -9,7 +9,7 @@
  * assert the records actually left the store.
  */
 import React from 'react';
-import { act, render, screen, fireEvent, within } from '@testing-library/react';
+import { waitFor, render, screen, fireEvent, within } from '@testing-library/react';
 import * as confirm from '../components/ui/confirm';
 import { MemoryRouter } from 'react-router-dom';
 import Artifacts from './Artifacts';
@@ -73,9 +73,8 @@ const confirmWith = (answer) =>
 
 // The delete runs once the confirmation resolves.
 const clickDelete = async (label) => {
-  await act(async () => {
-    fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(label));
-  });
+  fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(label));
+  await waitFor(() => expect(confirm.confirmAction).toHaveBeenCalled());
 };
 
 /**

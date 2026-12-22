@@ -1434,7 +1434,7 @@ Format as a numbered list. Be specific and actionable.`;
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {currentAssessment?.scopeType === 'requirements' && (
               <button
                 className="btn-terminal"
@@ -1472,7 +1472,7 @@ Format as a numbered list. Be specific and actionable.`;
 
         {/* Progress summary - clickable to navigate to scoring */}
         {progress && (
-          <div className="mt-3 flex items-center gap-4 text-sm">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-gray-600 dark:text-gray-400">Progress:</span>
             <span className="px-2 py-1 bg-gray-200 dark:bg-gray-700 dark:text-gray-300 rounded">{progress.total} scoped</span>
             <button
@@ -1811,7 +1811,7 @@ Format as a numbered list. Be specific and actionable.`;
           />
 
           {/* Two-column layout like Jira - 50/50 split */}
-          <div className="split-even">
+          <div className="split-even split-flow">
             {/* Left column - Key details (50%) */}
             <div className="overflow-auto p-6 border-r dark:border-gray-700">
               <div className="space-y-6">
@@ -1834,12 +1834,12 @@ Format as a numbered list. Be specific and actionable.`;
 
                   {/* Test Procedures */}
                   <div className="mb-4">
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <label className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2">
                         Test Procedures
                         <ProcedureSourceBadge source={currentObservation.procedureSource} />
                       </label>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
                         {editMode && hasOrgProfile && currentObservation.testProcedures && (
                           <button
                             type="button"
