@@ -169,7 +169,7 @@ const QuarterTrend = ({ profile }) => {
               {fn.categories.map((category) => (
                 <tr key={category.id}>
                   <th scope="row" className="qp-cell-category">
-                    <span className="qp-id">{latest.quarter.entries[category.id].subcategoryId}</span>
+                    <span className="qp-id">{latest.quarter.entries[category.id].subcategoryId}</span>{' '}
                     <span className="qp-name">{category.name}</span>
                   </th>
                   {trend.map((column) => {
