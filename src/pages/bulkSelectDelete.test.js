@@ -9,7 +9,8 @@
  * assert the records actually left the store.
  */
 import React from 'react';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
+import * as confirm from '../components/ui/confirm';
 import { MemoryRouter } from 'react-router-dom';
 import Artifacts from './Artifacts';
 import Findings from './Findings';
@@ -68,7 +69,14 @@ afterEach(() => {
 });
 
 const confirmWith = (answer) =>
-  jest.spyOn(window, 'confirm').mockImplementation(() => answer);
+  jest.spyOn(confirm, 'confirmAction').mockResolvedValue(answer);
+
+// The delete runs once the confirmation resolves.
+const clickDelete = async (label) => {
+  await act(async () => {
+    fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(label));
+  });
+};
 
 /**
  * Each page's select-all lives under a distinct accessible name, so the probe
@@ -138,33 +146,33 @@ describe.each(PAGES)('$label', (page) => {
     expect(screen.getByTestId('bulk-delete-bar')).toBeInTheDocument();
   });
 
-  it('deletes every selected record behind a single confirm', () => {
+  it('deletes every selected record behind a single confirm', async () => {
     const confirmSpy = confirmWith(true);
     renderPage(page.Component, page.route);
 
     fireEvent.click(screen.getByLabelText(page.selectAll));
-    fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(page.deleteLabel));
+    await clickDelete(page.deleteLabel);
 
     expect(confirmSpy).toHaveBeenCalledTimes(1);
     expect(page.remaining()).toHaveLength(0);
   });
 
-  it('deletes nothing when the confirm is declined', () => {
+  it('deletes nothing when the confirm is declined', async () => {
     confirmWith(false);
     renderPage(page.Component, page.route);
 
     fireEvent.click(screen.getByLabelText(page.selectAll));
-    fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(page.deleteLabel));
+    await clickDelete(page.deleteLabel);
 
     expect(page.remaining()).toHaveLength(3);
   });
 
-  it('clears the selection after a delete', () => {
+  it('clears the selection after a delete', async () => {
     confirmWith(true);
     renderPage(page.Component, page.route);
 
     fireEvent.click(screen.getByLabelText(page.selectAll));
-    fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(page.deleteLabel));
+    await clickDelete(page.deleteLabel);
 
     expect(screen.queryByTestId('bulk-delete-bar')).not.toBeInTheDocument();
   });
@@ -179,14 +187,14 @@ describe.each(PAGES)('$label', (page) => {
     expect(page.remaining()).toHaveLength(3);
   });
 
-  it('does not leave a detail panel open on a record it just deleted', () => {
+  it('does not leave a detail panel open on a record it just deleted', async () => {
     confirmWith(true);
     renderPage(page.Component, page.route);
 
     // Open the detail panel on a row, then bulk-delete that row with the rest.
     fireEvent.click(screen.getAllByText(page.openDetail)[0]);
     fireEvent.click(screen.getByLabelText(page.selectAll));
-    fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(page.deleteLabel));
+    await clickDelete(page.deleteLabel);
 
     expect(page.remaining()).toHaveLength(0);
     // The deleted record's identifier must be gone from the DOM entirely — a
@@ -233,34 +241,34 @@ describe('a delete reaches exactly the named row that was checked', () => {
   // Index-based probes ("the second checkbox") pass even when a checkbox is
   // bound to the wrong row. These name the row and then assert which record
   // left the store.
-  it('Artifacts: deletes the checked artifact and leaves the others', () => {
+  it('Artifacts: deletes the checked artifact and leaves the others', async () => {
     confirmWith(true);
     renderPage(Artifacts, '/artifacts');
 
     fireEvent.click(screen.getByLabelText('Select Firewall Ruleset'));
-    fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(/Delete 1/));
+    await clickDelete(/Delete 1/);
 
     expect(useArtifactStore.getState().artifacts.map(a => a.name))
       .toEqual(['Access Review Export', 'Backup Test Log']);
   });
 
-  it('Findings: deletes the checked finding and leaves the others', () => {
+  it('Findings: deletes the checked finding and leaves the others', async () => {
     confirmWith(true);
     renderPage(Findings, '/findings');
 
     fireEvent.click(screen.getByLabelText('Select Stale access'));
-    fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(/Delete 1/));
+    await clickDelete(/Delete 1/);
 
     expect(useFindingsStore.getState().findings.map(f => f.id))
       .toEqual(['FND-1', 'FND-3']);
   });
 
-  it('Controls: deletes the checked control and leaves the others', () => {
+  it('Controls: deletes the checked control and leaves the others', async () => {
     confirmWith(true);
     renderPage(UserControls, '/controls');
 
     fireEvent.click(screen.getByLabelText('Select CTRL-002'));
-    fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(/Delete 1/));
+    await clickDelete(/Delete 1/);
 
     expect(useControlsStore.getState().controls.map(c => c.controlId))
       .toEqual(['CTRL-001', 'CTRL-003']);
@@ -275,7 +283,7 @@ describe('a selection cannot outlive the rows it was made on', () => {
    * still delete a record hidden behind the assessment filter. This drives the
    * real page: select everything, narrow the scope so rows disappear, delete.
    */
-  it('Findings: a finding hidden by the scope filter survives a bulk delete', () => {
+  it('Findings: a finding hidden by the scope filter survives a bulk delete', async () => {
     confirmWith(true);
     // Both findings are stamped to an assessment: `filterByScope` deliberately
     // fails open for UNASSIGNED records, so an unassigned finding would stay
@@ -308,7 +316,7 @@ describe('a selection cannot outlive the rows it was made on', () => {
     // The bar now describes only what is on screen.
     expect(screen.getByText('1 finding selected')).toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByTestId('bulk-delete-bar')).getByText(/Delete 1/));
+    await clickDelete(/Delete 1/);
 
     // FND-A was selected but is no longer visible — it must survive.
     expect(useFindingsStore.getState().findings.map(f => f.id)).toEqual(['FND-A']);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Edit, Trash2, Save, X, Plus, Link as LinkIcon, ExternalLink, Upload, Download, ChevronRight, User, Shield, FileArchive, FileSpreadsheet, Search } from 'lucide-react';
+import { Edit, Trash2, Save, X, Plus, Link as LinkIcon, ExternalLink, Upload, Download, ChevronRight, User, Shield, FileArchive, FileSpreadsheet } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import useCSFStore from '../stores/csfStore';
@@ -7,12 +7,16 @@ import useArtifactStore, { ARTIFACT_HEALTH_VALUES, ARTIFACT_TYPE_VALUES, ARTIFAC
 import useUserStore from '../stores/userStore';
 import useControlsStore from '../stores/controlsStore';
 import useAssessmentsStore from '../stores/assessmentsStore';
+import { openableRow } from '../utils/rowKeys';
 import useSort from '../hooks/useSort';
 import useRowSelection from '../hooks/useRowSelection';
 import { SCOPE_ALL, SCOPE_UNASSIGNED, filterByScope, resolveScopeStamp, defaultScope } from '../utils/assessmentScope';
 import { extractArtifactsFromProfile } from '../updateArtifactLinks';
 import BulkDeleteBar from '../components/BulkDeleteBar';
 import EmptyState from '../components/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
+import SearchInput from '../components/ui/SearchInput';
+import { confirmAction } from '../components/ui/confirm';
 import { sanitizeExternalUrl } from '../utils/externalLinks';
 
 const Artifacts = () => {
@@ -337,8 +341,8 @@ const Artifacts = () => {
   };
 
   // Handle delete artifact
-  const handleDelete = (id) => {
-    if (window.confirm('Are you sure you want to delete this artifact?')) {
+  const handleDelete = async (id) => {
+    if (await confirmAction({ title: 'Delete this artifact?', message: 'This cannot be undone.' })) {
       deleteArtifact(id);
       toast.success('Artifact deleted');
 
@@ -352,10 +356,10 @@ const Artifacts = () => {
   // Delete every selected artifact behind a single confirmation. The ids come
   // from the selection hook, which has already intersected them with the rows
   // on screen — nothing hidden by the scope filter can be caught up in this.
-  const handleBulkDelete = () => {
+  const handleBulkDelete = async () => {
     if (selectedCount === 0) return;
     const noun = selectedCount === 1 ? 'artifact' : 'artifacts';
-    if (!window.confirm(`Delete ${selectedCount} ${noun}? This cannot be undone.`)) return;
+    if (!(await confirmAction({ title: `Delete ${selectedCount} ${noun}?`, message: 'This cannot be undone.' }))) return;
 
     const doomed = new Set(selectedIds);
     selectedIds.forEach(id => deleteArtifact(id));
@@ -470,45 +474,10 @@ const Artifacts = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900">
+    <div className="flex flex-col h-full">
       {/* Header - Jira style */}
-      <div className="bg-white dark:bg-gray-800 border-b dark:border-gray-700 px-6 py-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white">Artifacts</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
-              {searchTerm.trim()
-                ? `${searchedArtifacts.length} of ${scopedArtifacts.length} items`
-                : `${scopedArtifacts.length} items`}
-              {scopeFilter !== SCOPE_ALL ? ` · ${artifacts.length} total` : ''}
-            </p>
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="relative">
-              <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search name or assignee…"
-                aria-label="Search artifacts by name or assignee"
-                className="pl-7 pr-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-              />
-            </div>
-            {/* Assessment scope (issue #297) */}
-            <select
-              value={scopeFilter}
-              onChange={(e) => setScopeFilter(e.target.value)}
-              className="text-sm border border-gray-300 dark:border-gray-600 rounded px-2 py-1.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-              title="Show artifacts for one assessment"
-              aria-label="Assessment scope"
-            >
-              <option value={SCOPE_ALL}>All assessments</option>
-              {assessments.map(a => (
-                <option key={a.id} value={a.id}>{a.name}</option>
-              ))}
-              <option value={SCOPE_UNASSIGNED}>Unassigned only</option>
-            </select>
+      <div className="list-page-header">
+        <PageHeader title="Artifacts" description={`${searchTerm.trim() ? `${searchedArtifacts.length} of ` : ''}${scopedArtifacts.length} items${scopeFilter !== SCOPE_ALL ? ` · ${artifacts.length} total` : ''}`}>
             <input
               type="file"
               accept=".csv"
@@ -518,26 +487,26 @@ const Artifacts = () => {
             />
             <button
               onClick={() => fileInputRef.current.click()}
-              className="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 py-2 px-3 rounded text-sm"
+              className="btn-terminal"
               title="Import artifacts from CSV"
             >
-              <Upload size={16} />
+              <Upload size={14} />
               Import
             </button>
             <button
               onClick={handleDownloadTemplate}
-              className="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 py-2 px-3 rounded text-sm"
+              className="btn-terminal"
               title="Download a CSV template matching the import format"
             >
-              <FileSpreadsheet size={16} />
+              <FileSpreadsheet size={14} />
               Template
             </button>
             <button
               onClick={handleExportCSV}
-              className="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 py-2 px-3 rounded text-sm"
+              className="btn-terminal"
               title="Export artifacts to CSV"
             >
-              <Download size={16} />
+              <Download size={14} />
               Export
             </button>
             <button
@@ -546,19 +515,40 @@ const Artifacts = () => {
                 setSelectedArtifact(null);
                 setEditMode(true);
               }}
-              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded text-sm"
+              className="btn-terminal btn-terminal-primary"
             >
-              <Plus size={16} />
+              <Plus size={14} />
               Create
             </button>
-          </div>
+        </PageHeader>
+        <div className="list-toolbar">
+            <SearchInput
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Search name or assignee"
+              label="Search artifacts by name or assignee"
+            />
+            {/* Assessment scope (issue #297) */}
+            <select
+              value={scopeFilter}
+              onChange={(e) => setScopeFilter(e.target.value)}
+              className="field"
+              title="Show artifacts for one assessment"
+              aria-label="Assessment scope"
+            >
+              <option value={SCOPE_ALL}>All assessments</option>
+              {assessments.map(a => (
+                <option key={a.id} value={a.id}>{a.name}</option>
+              ))}
+              <option value={SCOPE_UNASSIGNED}>Unassigned only</option>
+            </select>
         </div>
       </div>
 
       {/* Main content - Two column layout */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Left - Table */}
-        <div className={`${selectedArtifact || editMode ? 'w-1/2' : 'w-full'} overflow-auto border-r dark:border-gray-700`}>
+        <div className={`${selectedArtifact || editMode ? 'w-1/2 has-detail' : 'w-full'} split-list overflow-auto border-r`}>
           <BulkDeleteBar
             count={selectedCount}
             onDelete={handleBulkDelete}
@@ -612,7 +602,7 @@ const Artifacts = () => {
                     key={artifact.id}
                     className={`flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors min-w-max ${selectedArtifact?.id === artifact.id ? 'bg-blue-50 dark:bg-blue-900/30' : ''
                       }`}
-                    onClick={() => handleViewDetails(artifact)}
+                    {...openableRow(() => handleViewDetails(artifact))}
                   >
                     {/* Checkbox */}
                     <div className="w-8 flex-shrink-0">
@@ -730,7 +720,7 @@ const Artifacts = () => {
 
         {/* Right - Detail Panel */}
         {(selectedArtifact || editMode) && (
-          <div className="w-1/2 overflow-auto bg-white dark:bg-gray-900">
+          <div className="w-1/2 split-detail overflow-auto bg-white">
             <div className="p-6">
               {/* Detail Header */}
               <div className="flex items-center justify-between mb-6">
@@ -744,14 +734,14 @@ const Artifacts = () => {
                     <>
                       <button
                         onClick={() => setEditMode(true)}
-                        className="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                        className="btn-icon"
                         title="Edit"
                       >
                         <Edit size={16} />
                       </button>
                       <button
                         onClick={() => handleDelete(selectedArtifact.id)}
-                        className="p-2 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400"
+                        className="btn-icon btn-icon-danger"
                         title="Delete"
                       >
                         <Trash2 size={16} />
@@ -763,7 +753,7 @@ const Artifacts = () => {
                       setSelectedArtifact(null);
                       resetForm();
                     }}
-                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                    className="btn-icon"
                     title="Close"
                   >
                     <X size={16} />
@@ -783,7 +773,7 @@ const Artifacts = () => {
                     placeholder="Enter artifact name"
                   />
                 ) : (
-                  <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{selectedArtifact?.name}</h1>
+                  <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{selectedArtifact?.name}</h2>
                 )}
                 {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
               </div>
@@ -1221,7 +1211,7 @@ const Artifacts = () => {
                 <div className="flex gap-2 mt-6 pt-4 border-t dark:border-gray-700">
                   <button
                     onClick={handleSubmit}
-                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded text-sm"
+                    className="btn-terminal btn-terminal-primary"
                   >
                     <Save size={16} />
                     {selectedArtifact ? 'Save Changes' : 'Create Artifact'}
@@ -1239,7 +1229,7 @@ const Artifacts = () => {
                         resetForm();
                       }
                     }}
-                    className="flex items-center gap-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 py-2 px-4 rounded text-sm"
+                    className="btn-terminal"
                   >
                     <X size={16} />
                     Cancel

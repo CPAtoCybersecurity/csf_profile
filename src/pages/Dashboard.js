@@ -1,6 +1,8 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { ClipboardList } from 'lucide-react';
 import EmptyState from '../components/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
+import Dialog from '../components/ui/Dialog';
 import { getScoringScale } from '../utils/scoringScale';
 import {
   RadarChart,
@@ -673,7 +675,7 @@ const Dashboard = () => {
 
   if (assessments.length === 0) {
     return (
-      <div className="p-4 bg-white dark:bg-gray-900 min-h-full flex items-center justify-center">
+      <div className="page">
         <EmptyState
           icon={ClipboardList}
           title="No assessment data yet"
@@ -686,27 +688,14 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="p-4 bg-white dark:bg-gray-900 min-h-full">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Dashboard</h1>
-      </div>
-
-      {/* Assessment Info — terminal panel: square, monospace, accent label */}
-      {selectedAssessment && (
-        <div className="mb-4 p-3 font-mono bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700">
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="font-semibold text-blue-700 dark:text-green-300">{selectedAssessment.name}</span>
-              {selectedAssessment.description && (
-                <span className="text-sm text-gray-600 dark:text-gray-300 ml-2">— {selectedAssessment.description}</span>
-              )}
-            </div>
-            <div className="text-xs text-gray-500 dark:text-gray-400">
-              {selectedAssessment.scopeIds?.length || 0} items in scope
-            </div>
-          </div>
-        </div>
-      )}
+    <div className="page">
+      <PageHeader
+        title={selectedAssessment?.name || 'Dashboard'}
+        description={selectedAssessment?.description}
+        badge={selectedAssessment && (
+          <span className="badge badge-neutral">{selectedAssessment.scopeIds?.length || 0} in scope</span>
+        )}
+      />
 
       {dashboardData.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-64">
@@ -749,9 +738,9 @@ const Dashboard = () => {
           </div>
 
           {/* Pivot Table and Bar Chart Side by Side */}
-          <div className="flex gap-4 mb-6">
+          <div className="dashboard-split mb-6">
             {/* Pivot Table: Score by Function by Quarter */}
-            <div className="card flex-shrink-0" style={{padding: '0.75rem'}}>
+            <div className="card" style={{padding: '0.75rem'}}>
               <h2 className="text-base font-semibold mb-3">Function Scores by Quarter</h2>
             <div className="overflow-auto">
               <table className="min-w-full border-collapse">
@@ -1137,11 +1126,11 @@ const Dashboard = () => {
               <h2 className="text-lg font-semibold">Assessment Status (Q{selectedQuarter})</h2>
             </div>
 
-            <div className="flex gap-8 items-center">
+            <div className="dashboard-status">
               {/* Pie Chart */}
-              <div className="flex-shrink-0">
+              <div>
                 {statusChartData.length > 0 ? (
-                  <ResponsiveContainer width={520} height={400}>
+                  <ResponsiveContainer width="100%" height={400}>
                     <PieChart margin={{ left: 100, right: 80 }}>
                       <Pie
                         data={statusChartData}
@@ -1325,11 +1314,11 @@ const Dashboard = () => {
             <h2 className="text-lg font-semibold">Assessment Status — All Evaluations</h2>
           </div>
 
-          <div className="flex gap-8 items-center">
+          <div className="dashboard-status">
             {/* Pie Chart */}
-            <div className="flex-shrink-0">
+            <div>
               {portfolioStatusData.length > 0 ? (
-                <ResponsiveContainer width={520} height={360}>
+                <ResponsiveContainer width="100%" height={360}>
                   <PieChart margin={{ left: 100, right: 80 }}>
                     <Pie
                       data={portfolioStatusData}
@@ -1453,10 +1442,8 @@ const Dashboard = () => {
 
       {/* Audit Report Metadata Modal */}
       {showAuditModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999 }}>
-          <div style={{ background: '#fff', borderRadius: 8, padding: 24, width: '100%', maxWidth: 520, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.3)' }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 16, color: '#111827' }}>Audit Report Settings</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <Dialog title="Audit report settings" onClose={() => setShowAuditModal(false)}>
+            <div className="dialog-body">
               {[
                 ['organizationName', 'Organization Name'],
                 ['reportNumber', 'Report Number'],
@@ -1470,20 +1457,23 @@ const Dashboard = () => {
                 ['qualityReviewer', 'Quality Reviewer'],
               ].map(([key, label]) => (
                 <div key={key}>
-                  <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#374151', marginBottom: 4 }}>{label}</label>
+                  <label className="form-label" htmlFor={`audit-${key}`}>{label}</label>
                   <input
+                    id={`audit-${key}`}
+                    className="field w-full"
                     type="text"
                     value={auditMetadata[key]}
                     onChange={(e) => setAuditMetadata(prev => ({ ...prev, [key]: e.target.value }))}
-                    style={{ width: '100%', padding: '8px 10px', border: '1px solid #d1d5db', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', color: '#111827', backgroundColor: '#fff' }}
+
                   />
                 </div>
               ))}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, marginTop: 20 }}>
+            <div className="dialog-footer">
               <button
+                type="button"
+                className="btn-terminal"
                 onClick={() => setShowAuditModal(false)}
-                style={{ padding: '8px 16px', fontSize: 14, color: '#6b7280', background: 'none', border: 'none', cursor: 'pointer' }}
               >
                 Cancel
               </button>
@@ -1500,13 +1490,13 @@ const Dashboard = () => {
                   });
                   setShowAuditModal(false);
                 }}
-                style={{ padding: '8px 16px', backgroundColor: '#374151', color: '#fff', fontSize: 14, fontWeight: 600, border: 'none', borderRadius: 6, cursor: 'pointer' }}
+                type="button"
+                className="btn-terminal btn-terminal-primary"
               >
                 Generate Markdown Report
               </button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {/* Gap Prioritization Matrix */}

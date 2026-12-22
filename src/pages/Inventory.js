@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pencil, Plus, Search, Server, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Server, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useInventoryStore, {
   ACCESS_REVIEW_CADENCES,
@@ -23,6 +23,10 @@ import useInventoryStore, {
 } from '../stores/inventoryStore';
 import useUserStore from '../stores/userStore';
 import { sanitizeExternalUrl } from '../utils/externalLinks';
+import EmptyState from '../components/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
+import SearchInput from '../components/ui/SearchInput';
+import { confirmAction } from '../components/ui/confirm';
 
 /**
  * Inventory — the org's system/application register. One record per system:
@@ -283,14 +287,14 @@ const SystemForm = ({ initial, users, onSave, onCancel, saveLabel }) => {
         <button
           type="button"
           onClick={handleSave}
-          className="text-sm px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700"
+          className="btn-terminal btn-terminal-primary"
         >
           {saveLabel}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="text-sm px-4 py-2 rounded border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+          className="btn-terminal"
         >
           Cancel
         </button>
@@ -327,8 +331,11 @@ const Inventory = () => {
     });
   }, [systems, search, stageFilter, classFilter]);
 
-  const handleDelete = (system) => {
-    if (window.confirm(`Delete ${system.id} (${system.name || 'unnamed system'})?`)) {
+  const handleDelete = async (system) => {
+    if (await confirmAction({
+      title: `Delete ${system.id}?`,
+      message: `${system.name || 'Unnamed system'} will be removed from the inventory. This cannot be undone.`
+    })) {
       deleteSystem(system.id);
       toast.success(`${system.id} deleted`);
     }
@@ -337,12 +344,9 @@ const Inventory = () => {
   if (editing) {
     const record = editing === 'new' ? null : systems.find((s) => s.id === editing);
     return (
-      <div className="p-6 max-w-5xl mx-auto overflow-auto h-full">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-          <Server size={20} />
-          {record ? `Edit ${record.id} — ${record.name}` : 'Add system'}
-        </h1>
-        <div className="mt-4">
+      <div className="page">
+        <PageHeader title={record ? `Edit ${record.id}` : 'Add system'} description={record?.name} />
+        <div>
           <SystemForm
             initial={record ? { ...SYSTEM_FIELD_DEFAULTS, ...record } : { ...SYSTEM_FIELD_DEFAULTS }}
             users={users}
@@ -366,51 +370,36 @@ const Inventory = () => {
 
   if (systems.length === 0) {
     return (
-      <div className="p-6 max-w-3xl mx-auto text-center">
-        <Server size={40} className="mx-auto text-gray-400 dark:text-gray-500" />
-        <h1 className="text-xl font-bold mt-4 text-gray-900 dark:text-gray-100">Inventory</h1>
-        <p className="mt-3 text-gray-600 dark:text-gray-300">
-          No systems yet. The inventory is your org's system register — one record per
-          application or platform, covering ownership, data classification, access posture,
-          third-party risk, and recovery objectives. A populated inventory is ID.AM evidence.
-        </p>
-        <p className="mt-3 text-gray-600 dark:text-gray-300">
-          Records stay in this browser and are excluded from share exports by default.
-        </p>
-        <button
-          type="button"
-          onClick={() => setEditing('new')}
-          className="inline-flex items-center gap-2 mt-4 text-sm px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700"
-        >
-          <Plus size={16} />
-          Add your first system
-        </button>
+      <div className="page">
+        <PageHeader title="Inventory" />
+        <EmptyState
+          icon={Server}
+          title="No systems yet"
+          description="Keep one record per application or platform, with its owner, data classification, access, third-party risk and recovery objectives. A populated inventory is ID.AM evidence. Records stay in this browser and are excluded from share exports by default."
+          onAction={() => setEditing('new')}
+          actionLabel="Add your first system"
+        />
       </div>
     );
   }
 
   return (
-    <div className="p-6 max-w-6xl mx-auto overflow-auto h-full">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-          <Server size={20} />
-          Inventory
-        </h1>
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative">
-            <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search systems…"
-              className="pl-7 pr-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-            />
-          </div>
+    <div className="page">
+      <PageHeader
+        title="Inventory"
+        description={`${filtered.length} of ${systems.length} systems shown. Inventory records are excluded from share exports by default; complete backups include them.`}
+      >
+        <button type="button" className="btn-terminal btn-terminal-primary" onClick={() => setEditing('new')}>
+          <Plus size={14} />
+          Add system
+        </button>
+      </PageHeader>
+      <div className="list-toolbar">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search systems" />
           <select
             value={stageFilter}
             onChange={(e) => setStageFilter(e.target.value)}
-            className="py-1.5 px-2 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+            className="field"
             aria-label="Filter by stage"
           >
             <option value="all">All stages</option>
@@ -419,27 +408,13 @@ const Inventory = () => {
           <select
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
-            className="py-1.5 px-2 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+            className="field"
             aria-label="Filter by classification"
           >
             <option value="all">All classifications</option>
             {DATA_CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
-          <button
-            type="button"
-            onClick={() => setEditing('new')}
-            className="inline-flex items-center gap-2 text-sm px-3 py-1.5 rounded bg-blue-600 text-white hover:bg-blue-700"
-          >
-            <Plus size={14} />
-            Add system
-          </button>
-        </div>
       </div>
-
-      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-        {filtered.length} of {systems.length} systems shown. Inventory records are excluded
-        from share exports by default; complete backups include them.
-      </p>
 
       <div className="mt-4 overflow-x-auto">
         <table className="w-full text-sm border border-gray-200 dark:border-gray-600">

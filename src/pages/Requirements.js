@@ -1,13 +1,12 @@
 import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import {
-  Search, Filter, Upload, Download, Link2
+  Upload, Download, Link2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 // Components
 import FrameworkBadge from '../components/FrameworkBadge';
-import CSFBadge, { SubcategoryBadge } from '../components/CSFBadge';
-import DropdownPortal from '../components/DropdownPortal';
+import CSFBadge from '../components/CSFBadge';
 import SortableHeader from '../components/SortableHeader';
 import RequirementDetailPanel from '../components/RequirementDetailPanel';
 import { SkeletonTable } from '../components/SkeletonLoader';
@@ -16,6 +15,9 @@ import { UserAvatar } from '../components/UserAvatar';
 import { ArtifactBadge, FindingBadge, BadgeGroup } from '../components/BadgeSystem';
 import { RowCheckbox, RowNumber, HeaderCheckbox } from '../components/RowHoverActions';
 import { FilterChip } from '../components/FilterBar';
+import PageHeader from '../components/ui/PageHeader';
+import Pagination from '../components/ui/Pagination';
+import SearchInput from '../components/ui/SearchInput';
 
 // Stores
 import useRequirementsStore from '../stores/requirementsStore';
@@ -27,6 +29,7 @@ import useUserStore from '../stores/userStore';
 import useUIStore from '../stores/uiStore';
 import useAssessmentsStore from '../stores/assessmentsStore';
 import { filterByScope, defaultScope } from '../utils/assessmentScope';
+import { openableRow } from '../utils/rowKeys';
 
 const Requirements = () => {
   // Store state
@@ -142,12 +145,8 @@ const Requirements = () => {
   const [showCheckboxes, setShowCheckboxes] = useState(true);
 
   // Dropdown states
-  const [functionDropdownOpen, setFunctionDropdownOpen] = useState(false);
-  const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
 
   // Refs for dropdowns
-  const functionTriggerRef = useRef(null);
-  const categoryTriggerRef = useRef(null);
   const fileInputRef = useRef(null);
 
   // Load data on mount if empty
@@ -345,122 +344,54 @@ const Requirements = () => {
 
   return (
     <div className="flex flex-col h-full">
-      {/* Toolbar */}
-      <div className="bg-gray-100 dark:bg-gray-800 p-3 flex flex-wrap items-center gap-4 border-b border-gray-200 dark:border-gray-700 relative z-50">
-        {/* Search */}
-        <div className="relative w-40">
-          <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-            <Search size={14} className="text-gray-400" />
-          </div>
+      <div className="list-page-header">
+        <PageHeader
+          title="Requirements"
+          description={`${filteredData.length} of ${requirements.length} requirements`}
+        >
           <input
-            type="text"
-            className="w-full pl-9 pr-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            placeholder="Search..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            type="file"
+            ref={fileInputRef}
+            accept=".csv"
+            onChange={handleFileImport}
+            style={{ display: 'none' }}
           />
-        </div>
-
-        {/* CSF Function filter */}
-        <div className="w-40 ml-2">
-          <div
-            ref={functionTriggerRef}
-            className="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 cursor-pointer flex items-center justify-between text-sm"
-            onClick={() => setFunctionDropdownOpen(!functionDropdownOpen)}
-          >
-            <span className="truncate">{filterFunction || 'All Functions'}</span>
-            <Filter size={14} className="text-gray-400 flex-shrink-0" />
-          </div>
-          <DropdownPortal
-            isOpen={functionDropdownOpen}
-            onClose={() => setFunctionDropdownOpen(false)}
-            triggerRef={functionTriggerRef}
-            className="max-h-60 overflow-auto"
-          >
-            <div className="p-2">
-              <label className="flex items-center p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded cursor-pointer text-sm">
-                <input
-                  type="radio"
-                  className="mr-2"
-                  checked={filterFunction === ''}
-                  onChange={() => {
-                    setFilterFunction('');
-                    setFilterCategory('');
-                    setFunctionDropdownOpen(false);
-                  }}
-                />
-                <span>All Functions</span>
-              </label>
-              {functions.map((func) => (
-                <label key={func} className="flex items-center p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded cursor-pointer text-sm">
-                  <input
-                    type="radio"
-                    className="mr-2"
-                    checked={filterFunction === func}
-                    onChange={() => {
-                      setFilterFunction(func);
-                      setFilterCategory('');
-                      setFunctionDropdownOpen(false);
-                    }}
-                  />
-                  <CSFBadge functionName={func} size="xs" />
-                </label>
-              ))}
-            </div>
-          </DropdownPortal>
-        </div>
-
-        {/* Category filter */}
-        <div className="w-40 ml-2">
-          <div
-            ref={categoryTriggerRef}
-            className="w-full p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 cursor-pointer flex items-center justify-between text-sm"
-            onClick={() => setCategoryDropdownOpen(!categoryDropdownOpen)}
-          >
-            <span className="truncate">{filterCategory || 'All Categories'}</span>
-            <Filter size={14} className="text-gray-400 flex-shrink-0" />
-          </div>
-          <DropdownPortal
-            isOpen={categoryDropdownOpen}
-            onClose={() => setCategoryDropdownOpen(false)}
-            triggerRef={categoryTriggerRef}
-            className="max-h-60 overflow-auto"
-          >
-            <div className="p-2">
-              <label className="flex items-center p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded cursor-pointer text-sm">
-                <input
-                  type="radio"
-                  className="mr-2"
-                  checked={filterCategory === ''}
-                  onChange={() => {
-                    setFilterCategory('');
-                    setCategoryDropdownOpen(false);
-                  }}
-                />
-                <span>All Categories</span>
-              </label>
-              {categories.map((cat) => (
-                <label key={cat} className="flex items-center p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded cursor-pointer text-sm">
-                  <input
-                    type="radio"
-                    className="mr-2"
-                    checked={filterCategory === cat}
-                    onChange={() => {
-                      setFilterCategory(cat);
-                      setCategoryDropdownOpen(false);
-                    }}
-                  />
-                  <span className="truncate">{cat}</span>
-                </label>
-              ))}
-            </div>
-          </DropdownPortal>
-        </div>
+          <button type="button" className="btn-terminal" onClick={handleImportClick} title="Import requirements from CSV">
+            <Upload size={14} />
+            Import
+          </button>
+          <button type="button" className="btn-terminal" onClick={handleExport} title="Export requirements to CSV">
+            <Download size={14} />
+            Export
+          </button>
+        </PageHeader>
+        <div className="list-toolbar">
+        <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search requirements" />
+        <select
+          className="field"
+          aria-label="Function"
+          value={filterFunction}
+          onChange={(e) => {
+            setFilterFunction(e.target.value);
+            setFilterCategory('');
+          }}
+        >
+          <option value="">All functions</option>
+          {functions.map((func) => <option key={func} value={func}>{func}</option>)}
+        </select>
+        <select
+          className="field"
+          aria-label="Category"
+          value={filterCategory}
+          onChange={(e) => setFilterCategory(e.target.value)}
+        >
+          <option value="">All categories</option>
+          {categories.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+        </select>
 
         {/* Active filter chips */}
         {activeFilters.length > 0 && (
-          <div className="flex items-center gap-2 px-2 py-1 bg-white dark:bg-gray-700 rounded-lg border border-gray-200 dark:border-gray-600">
-            <span className="text-xs text-gray-500 dark:text-gray-400">Active:</span>
+          <div className="flex flex-wrap items-center gap-2">
             {activeFilters.map((filter) => (
               <FilterChip
                 key={filter.key}
@@ -481,34 +412,6 @@ const Requirements = () => {
           </div>
         )}
 
-        {/* Spacer */}
-        <div className="flex-grow" />
-
-        {/* Import/Export buttons */}
-        <div className="flex gap-2">
-          <input
-            type="file"
-            ref={fileInputRef}
-            accept=".csv"
-            onChange={handleFileImport}
-            style={{ display: 'none' }}
-          />
-          <button
-            className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white py-1.5 px-3 rounded-lg text-sm font-medium transition-colors"
-            onClick={handleImportClick}
-            title="Import requirements from CSV"
-          >
-            <Upload size={14} />
-            Import
-          </button>
-          <button
-            className="flex items-center gap-1.5 bg-green-600 hover:bg-green-700 text-white py-1.5 px-3 rounded-lg text-sm font-medium transition-colors"
-            onClick={handleExport}
-            title="Export requirements to CSV"
-          >
-            <Download size={14} />
-            Export
-          </button>
         </div>
       </div>
 
@@ -597,7 +500,7 @@ const Requirements = () => {
                 return (
                   <tr
                     key={req.id}
-                    onClick={() => setSelectedRequirement(req)}
+                    {...openableRow(() => setSelectedRequirement(req))}
                     className={`
                       border-b border-gray-200 dark:border-gray-700
                       transition-colors cursor-pointer
@@ -622,7 +525,7 @@ const Requirements = () => {
                     )}
                     {/* Requirement ID */}
                     <td className="p-3 text-sm border-r border-gray-200 dark:border-gray-700">
-                      <SubcategoryBadge subcategoryId={req.id} size="sm" />
+                      <span className="font-mono font-medium">{req.id}</span>
                     </td>
                     {/* Framework */}
                     <td className="p-3 text-sm border-r border-gray-200 dark:border-gray-700">
@@ -640,7 +543,7 @@ const Requirements = () => {
                     </td>
                     {/* Subcategory ID */}
                     <td className="p-3 text-sm border-r border-gray-200 dark:border-gray-700">
-                      <SubcategoryBadge subcategoryId={req.subcategoryId} size="xs" />
+                      <span className="font-mono">{req.subcategoryId}</span>
                     </td>
                     {/* Subcategory Description */}
                     <td className="p-3 text-sm text-gray-600 dark:text-gray-300 border-r border-gray-200 dark:border-gray-700">
@@ -731,32 +634,7 @@ const Requirements = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className={`px-3 py-1 rounded-md text-sm ${currentPage === 1
-                  ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 cursor-not-allowed'
-                  : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600'
-                }`}
-            >
-              Previous
-            </button>
-
-            <span className="px-3 py-1 bg-blue-600 text-white rounded-md text-sm">{currentPage}</span>
-            <span className="text-gray-500 dark:text-gray-400 text-sm">of {totalPages}</span>
-
-            <button
-              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
-              className={`px-3 py-1 rounded-md text-sm ${currentPage === totalPages
-                  ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 cursor-not-allowed'
-                  : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600'
-                }`}
-            >
-              Next
-            </button>
-          </div>
+          <Pagination page={currentPage} totalPages={totalPages} onChange={setCurrentPage} />
         </div>
       )}
 

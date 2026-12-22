@@ -1066,7 +1066,6 @@ nav a:active { text-decoration: none !important; }
 }
 
 /* Dark — tables */
-.dark table { background-color: var(--bg-primary); }
 .dark th {
   background-color: var(--bg-secondary);
   color: var(--text-primary);
@@ -1227,9 +1226,6 @@ nav a:active { text-decoration: none !important; }
   background: var(--bg-secondary);
   color: var(--text-muted);
   border-bottom-color: var(--border-dark);
-}
-.dark .table-professional tbody td {
-  border-bottom-color: var(--border-color);
 }
 .dark .table-professional tbody tr:hover {
   background: rgba(96, 165, 250, 0.10);
@@ -1720,11 +1716,12 @@ nav a:active { text-decoration: none !important; }
 }
 .settings-section-desc {
   font-family: var(--font-prose);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
-  margin-top: 2px;
   line-height: 1.5;
 }
+.settings-section-title + .settings-section-desc { margin-top: 2px; }
+.card-header > svg, .card-header > div > svg { flex-shrink: 0; }
 
 /* Callout — admonition with a semantic left rail; theme-aware, no pastel fill */
 .callout {
@@ -2204,6 +2201,80 @@ nav a:active { text-decoration: none !important; }
   font-weight: 600;
 }
 .filter-count { font-variant-numeric: tabular-nums; opacity: 0.85; }
+
+/* --- Fields --- */
+.field {
+  min-height: 34px;
+  padding: 6px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-dark);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+select.field { max-width: 100%; }
+input[type='color'].field { height: 40px; cursor: pointer; }
+.form-label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.search-input { position: relative; flex: 1 1 220px; max-width: 360px; }
+.search-input svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.search-input .field { width: 100%; padding-left: 32px; }
+
+/* --- List pages: a fixed header with filters over a scrolling table --- */
+.list-page-header { flex-shrink: 0; padding: 20px 24px 14px; border-bottom: 1px solid var(--border-color); }
+.list-page-header .page-header { margin-bottom: 0; }
+.list-page-body { padding: 20px 24px; }
+.list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.page > .list-toolbar { margin: 0 0 16px; }
+.list-table-inner { min-width: 860px; }
+.has-detail .list-table-inner { min-width: 0; }
+.pagination { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-secondary); }
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.sort-button:hover { color: var(--text-primary); }
+[tabindex='0'].cursor-pointer:focus-visible { outline-offset: -2px; }
+.page-narrow { max-width: 960px; }
+.provider-option[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.dashboard-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.dashboard-status { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 32px; align-items: center; }
+.dashboard-split > *, .dashboard-status > * { min-width: 0; overflow-x: auto; }
+.split-even { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow: hidden; }
+
+@media (min-width: 1700px) {
+  .dashboard-split { grid-template-columns: auto minmax(0, 1fr); }
+}
+@media (max-width: 1023px) {
+  .dashboard-status { grid-template-columns: minmax(0, 1fr); }
+}
+
+fieldset { min-width: 0; margin: 0; padding: 0; border: none; }
+fieldset > legend { padding: 0; margin-bottom: 8px; }
+
+.csf-badge { background: var(--badge-bg); color: var(--badge-text); }
+.dark .csf-badge { background: color-mix(in srgb, var(--badge-bg) 14%, transparent); color: var(--badge-bg); }
+@media (max-width: 767px) {
+  .list-page-header { padding: 16px; }
+  .list-page-body { padding: 16px; }
+  .split-even { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .split-even > * { min-height: 320px; }
+  .split-list.has-detail { display: none; }
+  .split-detail { width: 100% !important; min-width: 0 !important; }
+}
 
 /* --- Notice: a non-blocking message in the corner --- */
 .notice {

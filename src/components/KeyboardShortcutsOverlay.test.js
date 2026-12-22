@@ -124,7 +124,7 @@ describe('KeyboardShortcutsOverlay — existing behavior is unchanged', () => {
     openOverlay();
     expect(screen.getByRole('dialog', { name: /keyboard shortcuts/i })).toBeInTheDocument();
 
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

@@ -265,7 +265,7 @@ Be specific and actionable. Reference SP 800-53 controls where relevant.`;
           <div className="flex gap-2 mt-4 pt-3 border-t dark:border-gray-700">
             <button
               onClick={generateGuidance}
-              className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-sm"
+              className="btn-terminal"
             >
               Regenerate
             </button>
@@ -273,7 +273,7 @@ Be specific and actionable. Reference SP 800-53 controls where relevant.`;
               onClick={() => {
                 navigator.clipboard.writeText(guidance.raw);
               }}
-              className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-sm"
+              className="btn-terminal"
             >
               Copy All
             </button>

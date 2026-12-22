@@ -220,7 +220,7 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
   .qp-table-comparison .qp-col-change { width: 92px; }
   .qp-table tbody :is(td, th), .qp-table thead th { padding: 6px 8px; }
   .qp-table tbody .qp-detail > td { padding: 6px 12px 16px; }
-  .qp-table thead th, .qp-change { white-space: normal; }
+  .qp-table thead th, .qp-change { white-space: normal; overflow-wrap: anywhere; }
   .qp-table .qp-muted { white-space: normal; }
   .qp-toggle { display: grid; grid-template-columns: 14px auto 1fr; gap: 0 6px; min-height: 36px; }
   .qp-toggle .qp-name { grid-column: 2 / -1; grid-row: 2; white-space: normal; font-size: 12px; line-height: 1.3; }

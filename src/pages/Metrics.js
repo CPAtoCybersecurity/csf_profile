@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Gauge, Search, Upload } from 'lucide-react';
+import { ChevronDown, ChevronRight, Gauge } from 'lucide-react';
 import useMetricsStore from '../stores/metricsStore';
 import useRequirementsStore from '../stores/requirementsStore';
 import useFrameworksStore from '../stores/frameworksStore';
+import EmptyState from '../components/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
+import SearchInput from '../components/ui/SearchInput';
 
 /**
  * Metrics — drill down from CSF functions → categories → subcategories to the
@@ -146,52 +148,28 @@ const Metrics = () => {
 
   if (metrics.length === 0) {
     return (
-      <div className="p-6 max-w-3xl mx-auto text-center">
-        <Gauge size={40} className="mx-auto text-gray-400 dark:text-gray-500" />
-        <h1 className="text-xl font-bold mt-4 text-gray-900 dark:text-gray-100">Metrics</h1>
-        <p className="mt-3 text-gray-600 dark:text-gray-300">
-          No metrics yet. This app ships no metric content — you bring your own catalogue
-          as a local CSV file (KPIs, KRIs, and metrics mapped to CSF subcategories) and it
-          stays on this machine.
-        </p>
-        <p className="mt-3 text-gray-600 dark:text-gray-300">
-          To add metrics, open <strong>Settings</strong> and use the{' '}
-          <strong>Metrics Catalogue (CSV)</strong> card to upload your catalogue.
-        </p>
-        <Link
-          to="/settings"
-          className="inline-flex items-center gap-2 mt-4 text-sm px-4 py-2 rounded"
-          style={{ backgroundColor: '#0d9488', color: '#ffffff' }}
-        >
-          <Upload size={16} />
-          Import a metrics catalogue in Settings
-        </Link>
+      <div className="page">
+        <PageHeader title="Metrics" />
+        <EmptyState
+          icon={Gauge}
+          title="No metrics yet"
+          description="Bring your own catalogue of KPIs, KRIs and metrics mapped to CSF subcategories. Upload it as a CSV under Metrics Catalogue in Settings. It stays on this machine."
+          actionLink="/settings#metrics"
+          actionLabel="Import a metrics catalogue in Settings"
+        />
       </div>
     );
   }
 
   return (
-    <div className="p-6 max-w-5xl mx-auto">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-          <Gauge size={20} />
-          Metrics
-        </h1>
-        <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search metrics…"
-              className="pl-7 pr-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-            />
-          </div>
+    <div className="page">
+      <PageHeader title="Metrics" />
+      <div className="list-toolbar">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search metrics" />
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="py-1.5 px-2 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+            className="field"
             aria-label="Filter by type"
           >
             <option value="all">All types</option>
@@ -199,7 +177,6 @@ const Metrics = () => {
             <option value="KRI">KRI</option>
             <option value="metric">metric</option>
           </select>
-        </div>
       </div>
 
       <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">

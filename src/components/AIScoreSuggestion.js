@@ -199,14 +199,14 @@ Be specific and reference the observation text in your rationale.`;
             {suggestion.score !== null && onAccept && (
               <button
                 onClick={handleAccept}
-                className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                className="btn-terminal flex-1"
               >
                 Accept Score ({suggestion.score})
               </button>
             )}
             <button
               onClick={generateSuggestion}
-              className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+              className="btn-terminal"
             >
               Regenerate
             </button>

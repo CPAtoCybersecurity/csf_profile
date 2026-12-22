@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import Papa from 'papaparse';
 import { CMMI_EXPECTATIONS } from '../utils/scoringScale';
+import PageHeader from '../components/ui/PageHeader';
 
 const ScoringLegend = () => {
   const [legendData, setLegendData] = useState([]);
@@ -68,8 +69,8 @@ const ScoringLegend = () => {
 
   if (loading) {
     return (
-      <div className="p-4 bg-white min-h-full">
-        <h1 className="text-2xl font-bold mb-4">Scoring Legend</h1>
+      <div className="page">
+        <PageHeader title="Scoring reference" description="The scales and assessment methods used across the app." />
         <div className="flex items-center justify-center h-64">
           <div className="text-xl font-semibold">Loading scoring legend data...</div>
         </div>
@@ -79,8 +80,8 @@ const ScoringLegend = () => {
 
   if (error) {
     return (
-      <div className="p-4 bg-white min-h-full">
-        <h1 className="text-2xl font-bold mb-4">Scoring Legend</h1>
+      <div className="page">
+        <PageHeader title="Scoring reference" description="The scales and assessment methods used across the app." />
         <div className="flex items-center justify-center h-64">
           <div className="text-xl font-semibold text-red-600">{error}</div>
         </div>
@@ -89,10 +90,10 @@ const ScoringLegend = () => {
   }
 
   return (
-    <div className="p-4 bg-white min-h-full">
-      <h1 className="text-2xl font-bold mb-4">Scoring Legend</h1>
+    <div className="page">
+      <PageHeader title="Scoring reference" description="The scales and assessment methods used across the app." />
 
-      <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
+      <div className="card overflow-x-auto" style={{ padding: 0 }}>
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
@@ -123,7 +124,7 @@ const ScoringLegend = () => {
         </table>
       </div>
 
-      <div className="mt-6 bg-white p-4 rounded-lg shadow-sm border">
+      <div className="mt-6 card">
         <h2 className="text-lg font-semibold mb-2">About Scoring</h2>
         <p className="text-sm text-gray-700">
           This scoring legend provides guidance for evaluating security controls within your organization.
@@ -145,8 +146,8 @@ const ScoringLegend = () => {
         </div>
       </div>
 
-      <h1 className="text-2xl font-bold mb-4 mt-6">5-Point Maturity Scale (CMMI-Style)</h1>
-      <div className="bg-white p-4 rounded-lg shadow-sm border overflow-x-auto">
+      <h2 className="text-lg font-semibold mb-3 mt-6">5-Point Maturity Scale (CMMI-Style)</h2>
+      <div className="card overflow-x-auto">
         <p className="text-sm text-gray-700 mb-4">
           Assessments created with the 5-point scale use CMMI-style maturity levels (0&ndash;5), as popularized
           for CSF assessments by the NIST CSF Maturity Toolkit. Both scales support quarter-point precision
@@ -174,8 +175,8 @@ const ScoringLegend = () => {
         </table>
       </div>
 
-      <h1 className="text-2xl font-bold mb-4 mt-6">NIST SP 800-53A Assessment Methods</h1>
-      <div className="bg-white p-4 rounded-lg shadow-sm border">
+      <h2 className="text-lg font-semibold mb-3 mt-6">NIST SP 800-53A Assessment Methods</h2>
+      <div className="card">
         <p className="text-sm text-gray-700 mb-4">
           The following assessment methods are used to determine the extent to which security controls are implemented correctly, operating as intended, and producing the desired outcome.
         </p>

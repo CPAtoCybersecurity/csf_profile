@@ -18,6 +18,9 @@ import ControlSelector from '../components/ControlSelector';
 import SortableHeader from '../components/SortableHeader';
 import ExportPasswordDialog from '../components/ExportPasswordDialog';
 import AssessmentPicker from '../components/AssessmentPicker';
+import PageHeader from '../components/ui/PageHeader';
+import Dialog from '../components/ui/Dialog';
+import { confirmAction } from '../components/ui/confirm';
 import EmptyState from '../components/EmptyState';
 import ScoreSelect from '../components/ScoreSelect';
 import RecordPanel, { CommentsButton } from '../components/RecordPanel';
@@ -39,6 +42,7 @@ import { getScoringScale, scoreBand, CMMI_LEVELS } from '../utils/scoringScale';
 import { SYSTEM_NAME_MAX_LENGTH } from '../utils/externalLinks';
 import { belongsToAssessment, isUnassigned } from '../utils/assessmentScope';
 import ExternalLinksEditor from '../components/ExternalLinksEditor';
+import { openableRow } from '../utils/rowKeys';
 import ProcedureSourceBadge from '../components/ProcedureSourceBadge';
 import PlatformAddendumBadges from '../components/PlatformAddendumBadges';
 import PlatformCheckPicker from '../components/PlatformCheckPicker';
@@ -836,9 +840,12 @@ Format as a numbered list. Be specific and actionable.`;
     setSearchParams({}, { replace: true });
   }, [searchParams, assessments, handleSelectAssessment, setSearchParams]);
 
-  const handleDeleteAssessment = useCallback((assessmentId) => {
+  const handleDeleteAssessment = useCallback(async (assessmentId) => {
     const assessment = assessments.find(a => a.id === assessmentId);
-    if (window.confirm(`Delete assessment "${assessment?.name}"?`)) {
+    if (await confirmAction({
+      title: `Delete assessment "${assessment?.name}"?`,
+      message: 'This deletes its scope, scores and observations. It cannot be undone.'
+    })) {
       deleteAssessment(assessmentId);
       setView('list');
       toast.success('Assessment deleted');
@@ -925,7 +932,7 @@ Format as a numbered list. Be specific and actionable.`;
   // The pure producer stamps pristine provenance (so the store's
   // modified-flag heuristic doesn't mark a deliberate attach as a
   // customization) and refuses to overwrite another bank's content.
-  const handleInsertBankProcedure = useCallback((existingText) => {
+  const handleInsertBankProcedure = useCallback(async (existingText) => {
     if (!currentAssessmentId || !selectedItemId) return;
     const existing = getObservation(currentAssessmentId, selectedItemId);
     const update = resetToCommunityUpdate(selectedItemId, existing?.procedureSource);
@@ -935,9 +942,13 @@ Format as a numbered list. Be specific and actionable.`;
     // on the observation are NOT destroyed — they stay attached as their
     // pristine referenced versions (edits to them are reset too).
     const confirmMessage = update.platformProcedures?.length
-      ? 'Reset the test procedure text to the pristine community version? Platform addenda stay attached and are reset to their pristine referenced versions (any edits to the text or the addenda are discarded).'
-      : 'Reset the test procedure text to the pristine community version? Any edits to it are discarded.';
-    if (existingText && existingText.trim() && !window.confirm(confirmMessage)) {
+      ? 'The text goes back to the pristine community version. Platform addenda stay attached and are reset to their pristine referenced versions (any edits to the text or the addenda are discarded).'
+      : 'The text goes back to the pristine community version. Any edits to it are discarded.';
+    if (existingText && existingText.trim() && !(await confirmAction({
+      title: 'Reset the test procedure?',
+      message: confirmMessage,
+      confirmLabel: 'Reset procedure'
+    }))) {
       return;
     }
     updateObservation(currentAssessmentId, selectedItemId, update);
@@ -1185,22 +1196,11 @@ Format as a numbered list. Be specific and actionable.`;
   // Render assessment list view
   const renderListView = () => (
     <div className="flex flex-col h-full">
-      <div className="bg-gray-100 dark:bg-gray-800 p-4 border-b dark:border-gray-700 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <ClipboardList size={24} className="text-blue-600" />
-          <div>
-            <h1 className="text-xl font-bold dark:text-white">Control Evaluations</h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400">{assessments.length} evaluation(s)</p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <button
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white py-2 px-4 rounded-lg"
-            onClick={() => setShowNewModal(true)}
-          >
-            <Plus size={16} />
-            New Assessment
-          </button>
+      <div className="list-page-header">
+        <PageHeader
+          title="Control Evaluations"
+          description={`${assessments.length} ${assessments.length === 1 ? 'assessment' : 'assessments'}, scored by requirement or control`}
+        >
           <input
             type="file"
             ref={fileInputRef}
@@ -1208,37 +1208,26 @@ Format as a numbered list. Be specific and actionable.`;
             onChange={handleFileImport}
             style={{ display: 'none' }}
           />
-          <button
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white py-2 px-4 rounded-lg"
-            onClick={handleImportClick}
-            title="Import assessments from CSV"
-          >
-            <Upload size={16} />
+          <button type="button" className="btn-terminal" onClick={handleImportClick} title="Import assessments from CSV">
+            <Upload size={14} />
             Import
           </button>
-          <button
-            className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-lg"
-            onClick={handleExportAll}
-            title="Choose assessments to export to CSV"
-          >
-            <Download size={16} />
+          <button type="button" className="btn-terminal" onClick={handleExportAll} title="Choose assessments to export to CSV">
+            <Download size={14} />
             Export
           </button>
-          <button
-            className="flex items-center gap-2 py-2 px-4 rounded-lg"
-            style={{ backgroundColor: '#e5e7eb', color: '#1f2937' }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#d1d5db'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#e5e7eb'}
-            onClick={handleDownloadTemplate}
-            title="Download CSV template"
-          >
-            <Download size={16} />
+          <button type="button" className="btn-terminal" onClick={handleDownloadTemplate} title="Download CSV template">
+            <Download size={14} />
             Template
           </button>
-        </div>
+          <button type="button" className="btn-terminal btn-terminal-primary" onClick={() => setShowNewModal(true)}>
+            <Plus size={14} />
+            New Assessment
+          </button>
+        </PageHeader>
       </div>
 
-      <div className="flex-1 overflow-auto p-4">
+      <div className="flex-1 overflow-auto list-page-body">
         {assessments.length === 0 ? (
           <div className="flex items-center justify-center h-full">
             <EmptyState
@@ -1256,7 +1245,7 @@ Format as a numbered list. Be specific and actionable.`;
               return (
                 <div
                   key={assessment.id}
-                  className="evaluation-card bg-white border rounded-lg p-4 hover:shadow-md cursor-pointer transition-shadow"
+                  className="evaluation-card card"
                 >
                   <div className="flex items-start justify-between">
                     <div>
@@ -1340,27 +1329,28 @@ Format as a numbered list. Be specific and actionable.`;
                     </div>
                     <div className="evaluation-card__actions flex items-center gap-2" onClick={e => e.stopPropagation()}>
                       <button
-                        className="p-2 rounded"
-                        style={{ backgroundColor: '#e5e7eb', color: '#000000' }}
+                        type="button"
+                        className="btn-icon"
                         onClick={() => beginRenameAssessment(assessment)}
                         title="Rename assessment"
                       >
                         <Pencil size={16} />
                       </button>
                       <button
-                        className="p-2 rounded"
-                        style={{ backgroundColor: '#e5e7eb', color: '#000000' }}
+                        type="button"
+                        className="btn-icon"
                         onClick={() => handleCloneAssessment(assessment.id)}
                         title="Clone assessment"
                       >
                         <Copy size={16} />
                       </button>
                       <button
-                        className="p-2 hover:bg-gray-100 rounded"
+                        type="button"
+                        className="btn-icon btn-icon-danger"
                         onClick={() => handleDeleteAssessment(assessment.id)}
                         title="Delete assessment"
                       >
-                        <Trash2 size={16} className="text-red-500" />
+                        <Trash2 size={16} />
                       </button>
                     </div>
                   </div>
@@ -1369,20 +1359,12 @@ Format as a numbered list. Be specific and actionable.`;
                   <div className="mt-3">
                     <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                       <div
-                        className={`h-full transition-all duration-300 ${prog.percentage === 100 ? 'bg-green-500' :
-                            prog.percentage >= 75 ? 'bg-emerald-500' :
-                              prog.percentage >= 50 ? 'bg-blue-500' :
-                                prog.percentage >= 25 ? 'bg-amber-500' :
-                                  'bg-red-400'
-                          }`}
-                        style={{ width: `${prog.percentage}%` }}
+                        className="h-full"
+                        style={{ width: `${prog.percentage}%`, background: 'var(--accent)' }}
                       />
                     </div>
                     <div className="flex justify-between items-center mt-1">
-                      <p className={`text-xs font-medium ${prog.percentage === 100 ? 'text-green-600 dark:text-green-400' :
-                          prog.percentage >= 50 ? 'text-blue-600 dark:text-blue-400' :
-                            'text-gray-500 dark:text-gray-400'
-                        }`}>
+                      <p className="text-xs font-medium text-gray-600">
                         {prog.percentage}% complete
                       </p>
                       {prog.percentage === 100 && (
@@ -1402,11 +1384,12 @@ Format as a numbered list. Be specific and actionable.`;
   // Render scope definition view
   const renderScopeView = () => (
     <div className="flex flex-col h-full">
-      <div className="bg-gray-100 dark:bg-gray-800 p-4 border-b dark:border-gray-700">
-        <div className="flex items-center justify-between">
+      <div className="list-page-header">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
-              className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded"
+              className="btn-icon"
+              aria-label="Back to assessments"
               onClick={() => setView('list')}
             >
               <ChevronRight size={20} className="rotate-180 dark:text-gray-300" />
@@ -1435,10 +1418,10 @@ Format as a numbered list. Be specific and actionable.`;
                 </form>
               ) : (
                 <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-bold dark:text-white">{currentAssessment?.name}</h1>
+                  <h1 className="page-title">{currentAssessment?.name}</h1>
                   <button
                     type="button"
-                    className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded"
+                    className="btn-icon"
                     onClick={() => beginRenameAssessment(currentAssessment)}
                     title="Rename assessment"
                   >
@@ -1454,8 +1437,7 @@ Format as a numbered list. Be specific and actionable.`;
           <div className="flex items-center gap-2">
             {currentAssessment?.scopeType === 'requirements' && (
               <button
-                className="flex items-center gap-2 py-2 px-4 rounded-lg"
-                style={{ backgroundColor: '#e5e7eb', color: '#000000' }}
+                className="btn-terminal"
                 onClick={handleAddAllInScope}
               >
                 <CheckCircle size={16} />
@@ -1463,8 +1445,7 @@ Format as a numbered list. Be specific and actionable.`;
               </button>
             )}
             <button
-              className="flex items-center gap-2 py-2 px-4 rounded-lg"
-              style={{ backgroundColor: '#e5e7eb', color: '#000000' }}
+              className="btn-terminal btn-terminal-primary"
               onClick={() => {
                 if (scopedItems.length > 0) {
                   setItemReturnView('assess');
@@ -1480,7 +1461,7 @@ Format as a numbered list. Be specific and actionable.`;
               Score Assessment
             </button>
             <button
-              className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-lg"
+              className="btn-terminal"
               onClick={handleExport}
             >
               <Download size={16} />
@@ -1533,7 +1514,7 @@ Format as a numbered list. Be specific and actionable.`;
         )}
       </div>
 
-      <div className="grid grid-cols-2 flex-1 min-h-0 overflow-hidden">
+      <div className="split-even">
         {/* Scoped items */}
         <div className="border-r overflow-auto">
           <div className="p-3 bg-gray-50 border-b sticky top-0 z-10">
@@ -1775,10 +1756,6 @@ Format as a numbered list. Be specific and actionable.`;
                 <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
                   {currentItem.type === 'control' ? currentItem.controlId : currentItem.subcategoryId || currentItem.id}
                 </h1>
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="text-sm text-gray-500 dark:text-gray-400">+</span>
-                  <span className="text-sm text-gray-500 dark:text-gray-400">...</span>
-                </div>
               </div>
               <div className="flex items-center gap-3">
                 <CommentsButton
@@ -1790,7 +1767,8 @@ Format as a numbered list. Be specific and actionable.`;
                   <select
                     value={currentObservation.quarters?.[selectedQuarter]?.testingStatus || 'Not Started'}
                     onChange={(e) => handleQuarterlyChange('testingStatus', e.target.value)}
-                    className="px-3 py-1.5 rounded text-sm font-medium border cursor-pointer bg-blue-600 text-white border-blue-600"
+                    className="field"
+                    aria-label="Testing status"
                   >
                     <option value="Not Started">Not Started</option>
                     <option value="In Progress">In Progress</option>
@@ -1805,7 +1783,7 @@ Format as a numbered list. Be specific and actionable.`;
                 )}
                 {editMode ? (
                   <button
-                    className="flex items-center gap-1.5 bg-green-600 hover:bg-green-700 text-white py-1.5 px-3 rounded text-sm"
+                    className="btn-terminal btn-terminal-primary"
                     onClick={() => setEditMode(false)}
                   >
                     <Save size={14} />
@@ -1813,7 +1791,7 @@ Format as a numbered list. Be specific and actionable.`;
                   </button>
                 ) : (
                   <button
-                    className="flex items-center gap-1.5 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 py-1.5 px-3 rounded text-sm border dark:border-gray-600"
+                    className="btn-terminal"
                     onClick={() => setEditMode(true)}
                   >
                     <Edit size={14} />
@@ -1833,7 +1811,7 @@ Format as a numbered list. Be specific and actionable.`;
           />
 
           {/* Two-column layout like Jira - 50/50 split */}
-          <div className="grid grid-cols-2 flex-1 min-h-0 overflow-hidden">
+          <div className="split-even">
             {/* Left column - Key details (50%) */}
             <div className="overflow-auto p-6 border-r dark:border-gray-700">
               <div className="space-y-6">
@@ -2204,13 +2182,14 @@ Format as a numbered list. Be specific and actionable.`;
 
     // Full-width table view when no item is selected
     return (
-      <div className="flex flex-col h-full bg-white dark:bg-gray-900">
-        {/* Header - Jira style */}
-        <div className="bg-white dark:bg-gray-800 border-b dark:border-gray-700 px-4 py-3">
-          <div className="flex items-center justify-between">
+      <div className="flex flex-col h-full">
+        {/* Header */}
+        <div className="list-page-header">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button
-                className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+                className="btn-icon"
+                aria-label="Back to scope"
                 onClick={() => setView('scope')}
               >
                 <ChevronRight size={18} className="rotate-180 text-gray-500 dark:text-gray-400" />
@@ -2239,10 +2218,10 @@ Format as a numbered list. Be specific and actionable.`;
                   </form>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{currentAssessment?.name}</h1>
+                    <h1 className="page-title">{currentAssessment?.name}</h1>
                     <button
                       type="button"
-                      className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+                      className="btn-icon"
                       onClick={() => beginRenameAssessment(currentAssessment)}
                       title="Rename assessment"
                     >
@@ -2257,27 +2236,12 @@ Format as a numbered list. Be specific and actionable.`;
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               {/* CSF function/category filters (issue #305) — same state the
                   scope view drives, so a filter carries across the two views */}
               {renderScopedCsfFilters('assess')}
-              {/* Quarter selector */}
-              <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700 rounded-lg p-0.5">
-                {['Q1', 'Q2', 'Q3', 'Q4'].map((q) => (
-                  <button
-                    key={q}
-                    onClick={() => setSelectedQuarter(q)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${selectedQuarter === q
-                        ? 'bg-white dark:bg-gray-600 text-blue-600 dark:text-blue-400 shadow-sm'
-                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                      }`}
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
               <button
-                className="flex items-center gap-1.5 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 py-1.5 px-3 rounded text-sm"
+                className="btn-terminal"
                 onClick={handleExport}
               >
                 <Download size={14} />
@@ -2316,15 +2280,15 @@ Format as a numbered list. Be specific and actionable.`;
                 <div
                   key={item.itemId}
                   className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors min-w-max"
-                  onClick={() => {
+                  {...openableRow(() => {
                     setItemReturnView('assess');
                     setSelectedItemId(item.itemId);
                     setEditMode(false);
-                  }}
+                  })}
                 >
                   {/* Checkbox placeholder */}
                   <div className="w-8 flex-shrink-0">
-                    <input type="checkbox" className="w-4 h-4 rounded border-gray-300 dark:border-gray-600" onClick={(e) => e.stopPropagation()} />
+                    
                   </div>
 
                   {/* Work column */}
@@ -2469,20 +2433,8 @@ Format as a numbered list. Be specific and actionable.`;
 
       {/* New Assessment Wizard Modal */}
       {showNewModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-            {/* Header with step indicator */}
+        <Dialog title="New Assessment" size="lg" onClose={() => { setShowNewModal(false); resetWizard(); }}>
             <div className="p-4 border-b">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold">New Assessment</h3>
-                <button
-                  className="text-gray-500 hover:text-gray-700"
-                  onClick={() => { setShowNewModal(false); resetWizard(); }}
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
               {/* Step indicator */}
               <div className="flex items-center justify-center gap-2">
                 {[
@@ -3165,7 +3117,7 @@ Format as a numbered list. Be specific and actionable.`;
                         <button
                           onClick={handleGenerateTestProcedures}
                           disabled={isGeneratingProcedures || !isAIReady}
-                          className="w-full bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 text-white font-semibold py-3 px-4 rounded-lg flex items-center justify-center gap-2"
+                          className="btn-terminal w-full"
                         >
                           {isGeneratingProcedures ? (
                             <>
@@ -3271,7 +3223,7 @@ Format as a numbered list. Be specific and actionable.`;
                     </div>
                     <button
                       type="button"
-                      className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded flex items-center gap-1"
+                      className="btn-terminal"
                       onClick={handleAddWizardUser}
                     >
                       <Plus size={16} />
@@ -3311,10 +3263,10 @@ Format as a numbered list. Be specific and actionable.`;
               )}
             </div>
 
-            {/* Footer navigation */}
-            <div className="p-4 border-t flex justify-between">
+            <div className="dialog-footer border-t justify-between">
               <button
-                className="px-4 py-2 text-gray-600 hover:text-gray-800"
+                type="button"
+                className="btn-terminal"
                 onClick={() => {
                   if (wizardStep === 1) {
                     setShowNewModal(false);
@@ -3330,7 +3282,8 @@ Format as a numbered list. Be specific and actionable.`;
               <div className="flex gap-2">
                 {wizardStep < 4 && (
                   <button
-                    className="px-4 py-2 text-gray-500 hover:text-gray-700"
+                    type="button"
+                    className="btn-terminal"
                     onClick={() => setWizardStep(prev => prev + 1)}
                   >
                     Skip
@@ -3338,7 +3291,7 @@ Format as a numbered list. Be specific and actionable.`;
                 )}
                 {wizardStep < 4 ? (
                   <button
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white rounded disabled:bg-gray-300"
+                    className="btn-terminal btn-terminal-primary"
                     onClick={() => {
                       if (wizardStep === 1) {
                         if (!newAssessment.name) {
@@ -3357,7 +3310,7 @@ Format as a numbered list. Be specific and actionable.`;
                   </button>
                 ) : (
                   <button
-                    className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded flex items-center gap-2"
+                    className="btn-terminal btn-terminal-primary"
                     onClick={handleCreateAssessment}
                   >
                     <CheckCircle size={16} />
@@ -3366,8 +3319,7 @@ Format as a numbered list. Be specific and actionable.`;
                 )}
               </div>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {showProfileWizard && (

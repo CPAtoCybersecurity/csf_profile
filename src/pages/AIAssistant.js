@@ -3,6 +3,8 @@ import useAIStore from '../stores/aiStore';
 import useAssessmentsStore from '../stores/assessmentsStore';
 import useControlsStore from '../stores/controlsStore';
 import { filterByScope } from '../utils/assessmentScope';
+import PageHeader from '../components/ui/PageHeader';
+import FilterGroup from '../components/ui/FilterGroup';
 
 /**
  * AI Assistant Page
@@ -90,35 +92,15 @@ const AIAssistant = () => {
   const mediumGaps = gaps.filter(g => g.severity === 'medium');
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-          {llmProvider === 'ollama' ? '🦙' : '🤖'} AI Assistant
-          <span className="text-xs font-medium bg-amber-100 text-amber-700 px-2 py-0.5 rounded">Experimental</span>
-        </h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          AI-powered gap analysis and implementation guidance using the NIST cybersecurity training dataset
-        </p>
-      </div>
-
-      {/* Experimental Notice */}
-      <div className="mb-6 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
-        <div className="flex items-start gap-3">
-          <span className="text-amber-600 dark:text-amber-400 text-xl">⚠️</span>
-          <div>
-            <p className="text-amber-800 dark:text-amber-200 font-medium">Experimental Feature</p>
-            <p className="text-amber-700 dark:text-amber-300 text-sm mt-1">
-              These AI-powered features are experimental and still under development.
-              Results may vary and should be reviewed by qualified personnel.
-              Feedback welcome from the community!
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="page">
+      <PageHeader
+        title="AI assistant"
+        badge={<span className="badge badge-warning">Experimental</span>}
+        description="Gap analysis and implementation guidance drawn from the NIST cybersecurity training dataset. Results vary, so have a qualified person review them."
+      />
 
       {/* Configuration Panel */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 mb-6">
+      <div className="card mb-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Assessment Selection */}
           <div>
@@ -128,7 +110,7 @@ const AIAssistant = () => {
             <select
               value={selectedAssessmentId || ''}
               onChange={(e) => setSelectedAssessmentId(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+              className="field w-full"
             >
               {assessments.map(a => (
                 <option key={a.id} value={a.id}>{a.name}</option>
@@ -144,26 +126,20 @@ const AIAssistant = () => {
             <div className="flex gap-2">
               <button
                 onClick={() => setLlmProvider('ollama')}
-                className={`flex-1 px-3 py-2 rounded-lg border transition-colors ${
-                  llmProvider === 'ollama'
-                    ? 'bg-blue-100 border-blue-500 text-blue-700 dark:bg-blue-900 dark:text-blue-300'
-                    : 'border-gray-300 dark:border-gray-600'
-                }`}
+                className="btn-terminal provider-option"
+                aria-pressed={llmProvider === 'ollama'}
               >
-                🦙 Ollama
+                Ollama
                 {ollamaStatus.hasModel && (
                   <span className="ml-1 text-xs bg-green-100 text-green-700 px-1 rounded">Ready</span>
                 )}
               </button>
               <button
                 onClick={() => setLlmProvider('claude')}
-                className={`flex-1 px-3 py-2 rounded-lg border transition-colors ${
-                  llmProvider === 'claude'
-                    ? 'bg-purple-100 border-purple-500 text-purple-700 dark:bg-purple-900 dark:text-purple-300'
-                    : 'border-gray-300 dark:border-gray-600'
-                }`}
+                className="btn-terminal provider-option"
+                aria-pressed={llmProvider === 'claude'}
               >
-                🤖 Claude
+                Claude
                 {claudeStatus.configured && (
                   <span className="ml-1 text-xs bg-green-100 text-green-700 px-1 rounded">Ready</span>
                 )}
@@ -179,7 +155,7 @@ const AIAssistant = () => {
             <select
               value={dataMode}
               onChange={(e) => setDataMode(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+              className="field w-full"
             >
               <option value="lightweight">Lightweight (LLM only)</option>
               <option value="hybrid">Hybrid (Recommended)</option>
@@ -193,7 +169,7 @@ const AIAssistant = () => {
           claudeStatus.configured ? (
             <div className="mt-4 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
               <p className="text-sm text-green-800 dark:text-green-200">
-                ✓ Claude is configured on the server{claudeStatus.model ? ` (${claudeStatus.model})` : ''}. API keys never touch the browser.
+                Claude is configured on the server{claudeStatus.model ? ` (${claudeStatus.model})` : ''}. API keys never touch the browser.
               </p>
             </div>
           ) : (
@@ -222,29 +198,22 @@ const AIAssistant = () => {
         {/* Dataset Info */}
         {datasetInfo && dataMode !== 'lightweight' && (
           <div className="mt-4 text-xs text-gray-500 dark:text-gray-400">
-            🤗 Connected to ethanolivertroy/nist-cybersecurity-training (530K+ NIST examples)
+            Connected to ethanolivertroy/nist-cybersecurity-training (530K+ NIST examples)
           </div>
         )}
       </div>
 
-      {/* Tab Navigation */}
-      <div className="flex border-b mb-6">
-        {['analysis', 'guidance', 'chat'].map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 font-medium capitalize ${
-              activeTab === tab
-                ? 'border-b-2 border-blue-500 text-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            {tab === 'analysis' && '📊 '}
-            {tab === 'guidance' && '📚 '}
-            {tab === 'chat' && '💬 '}
-            {tab}
-          </button>
-        ))}
+      <div className="mb-6">
+        <FilterGroup
+          label="AI tools"
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { id: 'analysis', label: 'Analysis' },
+            { id: 'guidance', label: 'Guidance' },
+            { id: 'chat', label: 'Chat' }
+          ]}
+        />
       </div>
 
       {/* Analysis Tab */}
@@ -255,15 +224,11 @@ const AIAssistant = () => {
             <button
               onClick={handleAnalyze}
               disabled={isAnalyzing || !selectedAssessment}
-              className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-                isAnalyzing || !selectedAssessment
-                  ? 'bg-gray-300 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-700 text-white'
-              }`}
+              className="btn-terminal btn-terminal-primary"
             >
               {isAnalyzing ? (
                 <>
-                  <span className="animate-pulse">🔍</span> Analyzing {selectedAssessment?.name}...
+                  Analyzing {selectedAssessment?.name}...
                 </>
               ) : (
                 <>Analyze Assessment Gaps</>
@@ -272,7 +237,7 @@ const AIAssistant = () => {
             {analysisResult && (
               <button
                 onClick={clearAnalysis}
-                className="ml-2 px-4 py-3 text-gray-600 hover:text-gray-800"
+                className="btn-terminal ml-2"
               >
                 Clear
               </button>
@@ -306,16 +271,15 @@ const AIAssistant = () => {
 
           {/* Analysis Result */}
           {analysisResult?.text && (
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 mb-6">
+            <div className="card mb-6">
               <div className="flex items-center gap-2 mb-4">
-                <span className="text-lg">{llmProvider === 'ollama' ? '🦙' : '🤖'}</span>
                 <h2 className="text-lg font-semibold">AI Analysis</h2>
                 <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
                   {llmProvider === 'ollama' ? 'hackidle-nist-coder' : 'Claude Sonnet'}
                 </span>
                 {dataMode !== 'lightweight' && (
                   <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded">
-                    🤗 HF Enhanced
+                    HF Enhanced
                   </span>
                 )}
               </div>
@@ -327,7 +291,7 @@ const AIAssistant = () => {
 
           {/* Gap List */}
           {gaps.length > 0 && (
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
+            <div className="card">
               <div className="p-4 border-b dark:border-gray-700">
                 <h3 className="font-semibold">Identified Gaps ({gaps.length})</h3>
                 <p className="text-sm text-gray-500">Click any gap for detailed implementation guidance</p>
@@ -369,10 +333,9 @@ const AIAssistant = () => {
 
       {/* Guidance Tab */}
       {activeTab === 'guidance' && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+        <div className="card">
           {isLoadingDeepDive ? (
             <div className="text-center py-12">
-              <div className="text-4xl mb-4 animate-pulse">{llmProvider === 'ollama' ? '🦙' : '🔍'}</div>
               <p className="text-gray-600">Generating implementation guidance for {selectedControlId}...</p>
               <p className="text-xs text-gray-400 mt-2">
                 {llmProvider === 'ollama' ? 'Using local NIST-trained model' : 'Using Claude API'}
@@ -397,12 +360,12 @@ const AIAssistant = () => {
 
       {/* Chat Tab */}
       {activeTab === 'chat' && (
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
+        <div className="card">
           {/* Chat History */}
           <div className="h-96 overflow-y-auto p-4 space-y-4">
             {chatHistory.length === 0 ? (
               <div className="text-center text-gray-500 py-12">
-                <p className="text-lg mb-2">💬 Ask questions about your assessment</p>
+                <p className="text-lg mb-2">Ask questions about your assessment</p>
                 <p className="text-sm">Examples:</p>
                 <ul className="text-sm mt-2 space-y-1">
                   <li>"What SP 800-53 controls address our detection gaps?"</li>
@@ -421,7 +384,7 @@ const AIAssistant = () => {
                   }`}
                 >
                   <div className="text-xs text-gray-500 mb-1">
-                    {msg.role === 'user' ? 'You' : '🦙 AI Assistant'}
+                    {msg.role === 'user' ? 'You' : 'AI Assistant'}
                   </div>
                   <div className="whitespace-pre-wrap text-sm">{msg.content}</div>
                 </div>
@@ -438,12 +401,13 @@ const AIAssistant = () => {
                 onChange={(e) => setQuestionInput(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleAskQuestion()}
                 placeholder="Ask a question about NIST CSF, your assessment, or implementation..."
-                className="flex-1 px-4 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600"
+                className="field flex-1"
+                aria-label="Question"
               />
               <button
                 onClick={handleAskQuestion}
                 disabled={!questionInput.trim()}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300"
+                className="btn-terminal btn-terminal-primary"
               >
                 Send
               </button>
@@ -455,11 +419,11 @@ const AIAssistant = () => {
       {/* Footer */}
       <div className="mt-6 text-center text-xs text-gray-400">
         {llmProvider === 'ollama' ? (
-          '🔒 Fully private - all processing stays on your machine'
+          'Fully private: all processing stays on your machine.'
         ) : (
-          '🔒 Assessment data stays local. AI queries sent to Claude API.'
+          'Assessment data stays local. AI queries sent to Claude API.'
         )}
-        {dataMode !== 'lightweight' && ' • 🤗 Enhanced with 530K NIST examples'}
+        {dataMode !== 'lightweight' && ' Enhanced with 530K NIST examples.'}
       </div>
     </div>
   );

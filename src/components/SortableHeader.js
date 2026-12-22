@@ -20,17 +20,18 @@ const SortableHeader = ({ label, sortKey, currentSort, onSort, className = '' })
 
   return (
     <th
-      className={`p-3 text-left text-xs font-medium text-gray-500 cursor-pointer hover:bg-gray-100 select-none ${className}`}
-      onClick={handleClick}
+      scope="col"
+      aria-sort={isActive ? (direction === 'desc' ? 'descending' : 'ascending') : undefined}
+      className={`p-3 text-left text-xs font-medium text-gray-500 ${className}`}
     >
-      <div className="flex items-center gap-1">
+      <button type="button" className="sort-button" onClick={handleClick}>
         <span>{label}</span>
-        <span className="text-gray-400">
+        <span className="text-gray-400" aria-hidden="true">
           {!isActive && <ChevronsUpDown size={14} />}
           {isActive && direction === 'asc' && <ChevronUp size={14} className="text-blue-600" />}
           {isActive && direction === 'desc' && <ChevronDown size={14} className="text-blue-600" />}
         </span>
-      </div>
+      </button>
     </th>
   );
 };

@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
+import * as confirm from '../components/ui/confirm';
 import Inventory from './Inventory';
 import useInventoryStore, { SYSTEM_FIELD_DEFAULTS } from '../stores/inventoryStore';
 import useUserStore from '../stores/userStore';
@@ -73,16 +74,16 @@ describe('Inventory page', () => {
     expect(screen.getByText('javascript:alert(1)')).toBeInTheDocument();
   });
 
-  test('delete asks for confirmation and only proceeds on OK', () => {
+  test('delete asks for confirmation and only proceeds on OK', async () => {
     seedSystem();
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    const confirmSpy = jest.spyOn(confirm, 'confirmAction').mockResolvedValueOnce(false);
     render(<Inventory />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete SYS-001' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete SYS-001' })); });
     expect(useInventoryStore.getState().systems).toHaveLength(1);
 
-    confirmSpy.mockReturnValueOnce(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete SYS-001' }));
+    confirmSpy.mockResolvedValueOnce(true);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete SYS-001' })); });
     expect(useInventoryStore.getState().systems).toHaveLength(0);
     confirmSpy.mockRestore();
   });
