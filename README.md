@@ -1,22 +1,59 @@
 # CSF Profile — Free, Open-Source NIST CSF 2.0 Assessment Tool
 
-A free, open-source, self-hosted toolkit for running NIST Cybersecurity Framework (CSF) 2.0 profile assessments — a lightweight alternative to commercial GRC platforms. Track outcomes, assign ownership, document observations and findings, score current and target states, and export for visualization. All locally, with your data staying on your machine.
+A free, open-source tool for tracking your security posture against the NIST Cybersecurity Framework (CSF) 2.0, one quarter at a time. Pick one subcategory in each of the 22 CSF categories, score it from 1 to 10, and see what improved, what slipped and why. Link each one to the controls, documents and tests you keep elsewhere.
 
-**[🚀 Try the Live Demo](https://csf-profile-app.pages.dev)** — no install required. Explore a populated assessment of the fictional company "Alma Security" in seconds.
+When you need more depth, the same app runs detailed assessments: score individual requirements against a target, record what you examined, and track evidence and findings. It is a lightweight alternative to a commercial GRC platform. There is no account to create, and your data stays in your browser.
+
+**[🚀 Try the Live Demo](https://csf-profile-app.pages.dev)** — no install required. The demo is updated separately, so it can be older than the version described here.
+
+[![Quarterly overview for the fictional company Alma Security: the overall score, a score for each CSF function, the biggest movers and the latest commentary](public/screenshots/quarterly-overview.png)](SCREENSHOTS.md)
+
+## Quick Start
+
+1. **Open the app** — [install it](#installation-and-setup) to get the version described here.
+2. **Create a profile** — on the **Overview**, enter a company name, a year and a quarter.
+3. **Score the quarter** — in **Assess**, give each category's subcategory a whole number from 1 to 10. Leave anything you have not assessed as "Not scored".
+4. **Say what changed** — add commentary for the quarter, and expand a row to comment on one category.
+5. **Link the evidence** — in the expanded row, add links to the controls, documents and tests behind a score. See [Links](#links-to-controls-documents-and-tests).
+6. **Back it up** — select **Back up now** in the toolbar. Your work exists only in this browser until you do. See [Backups](#backups).
+7. **Come back next quarter** — select **New quarter**, score again, then open **Compare** to see the difference.
+
+### Tap through the app
+
+The screenshots show the fictional company "Alma Security".
+
+<table>
+  <tr>
+    <td align="center" width="25%"><a href="public/screenshots/quarterly-assess.png"><img src="public/screenshots/quarterly-assess.png" width="100%" alt="Quarterly assessment"></a><br><sub><b>Score a quarter</b></sub></td>
+    <td align="center" width="25%"><a href="public/screenshots/quarterly-compare.png"><img src="public/screenshots/quarterly-compare.png" width="100%" alt="Quarterly comparison"></a><br><sub><b>Compare two quarters</b></sub></td>
+    <td align="center" width="25%"><a href="public/screenshots/quarterly-trend.png"><img src="public/screenshots/quarterly-trend.png" width="100%" alt="Quarterly trend"></a><br><sub><b>Follow the trend</b></sub></td>
+    <td align="center" width="25%"><a href="public/screenshots/import-links.png"><img src="public/screenshots/import-links.png" width="100%" alt="Import links preview"></a><br><sub><b>Link the evidence</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><a href="public/screenshots/detailed-dashboard.png"><img src="public/screenshots/detailed-dashboard.png" width="100%" alt="Detailed assessment dashboard"></a><br><sub><b>Detailed dashboard</b></sub></td>
+    <td align="center" width="25%"><a href="public/screenshots/detailed-scoring.png"><img src="public/screenshots/detailed-scoring.png" width="100%" alt="Scoring one requirement"></a><br><sub><b>Test one requirement</b></sub></td>
+    <td align="center" width="25%"><a href="public/screenshots/finding-detail.png"><img src="public/screenshots/finding-detail.png" width="100%" alt="Finding with a remediation plan"></a><br><sub><b>Track findings</b></sub></td>
+    <td align="center" width="25%"><a href="public/screenshots/settings-backup.png"><img src="public/screenshots/settings-backup.png" width="100%" alt="Backup and restore settings"></a><br><sub><b>Back up and restore</b></sub></td>
+  </tr>
+</table>
+
+**[More Screenshots](SCREENSHOTS.md)** - See the application in action
 
 ## Your Capstone in 5 Steps
 
-Building your GRC portfolio artifact for a Simply Cyber Academy course? Here's the whole arc:
+Building your GRC portfolio artifact for a Simply Cyber Academy course? Use the **Detailed assessment** pages. Here's the whole arc:
 
 1. **Open the app** — [csf-profile-app.pages.dev](https://csf-profile-app.pages.dev) (no install), or pick another door below.
-2. **Explore the sample** — a comprehensive CSF 2.0 assessment for fictional "Alma Security" is pre-loaded; check the Dashboard radar to see where you're headed.
-3. **Score your scope** — pick your subcategories and score current vs. target state using the built-in [0-10 scoring legend](#scoring-system).
+2. **Explore the sample** — a detailed CSF 2.0 assessment of fictional "Alma Security" is pre-loaded. Open **Dashboard** to see where you're headed.
+3. **Score your scope** — in **Assessments**, create your own, choose what is in scope, and score current vs. target state using the built-in [0-10 scoring legend](#scoring-system).
 4. **Document observations and findings** — record what you examined, who you interviewed, what you tested, and link evidence artifacts.
 5. **Export and report** — export your CSV workpapers and write up results; use the [example audit report](ASSESSMENT_CATALOG/6_Audit_Report/) as your template. That deliverable is your portfolio piece.
 
 ![Simply Cyber Academy Logo](public/SC_SimplyCyberAcademy_color.png)
 
 ## 🏛️ As Seen On NIST.gov
+
+The videos and the Excalidraw walkthrough on this page were made with an earlier version of the interface. The assessment method is the same, but the screens look different now.
 
 [![CSF Profile Assessment Quick Overview](https://img.youtube.com/vi/Zf-84mT17VQ/0.jpg)](https://youtube.com/shorts/Zf-84mT17VQ)
 
@@ -33,29 +70,6 @@ Building your GRC portfolio artifact for a Simply Cyber Academy course? Here's t
 
 > **👆 Click the image above** to check out the walkthrough on Excalidraw.
 
-### Tap through the tour
-
-<table>
-  <tr>
-    <td align="center" width="25%"><a href="public/screenshots/01-nist-csf-overview.png"><img src="public/screenshots/01-nist-csf-overview.png" width="100%"></a><br><sub><b>NIST CSF Overview</b></sub></td>
-    <td align="center" width="25%"><a href="public/screenshots/02-community-submitted-csf-resources.png"><img src="public/screenshots/02-community-submitted-csf-resources.png" width="100%"></a><br><sub><b>Community Submitted Resource</b></sub></td>
-    <td align="center" width="25%"><a href="public/screenshots/03-github-repo-overview.png"><img src="public/screenshots/03-github-repo-overview.png" width="100%"></a><br><sub><b>GitHub Repo</b></sub></td>
-    <td align="center" width="25%"><a href="public/screenshots/04-assessment-catalog.png"><img src="public/screenshots/04-assessment-catalog.png" width="100%"></a><br><sub><b>Assessment Catalog</b></sub></td>
-  </tr>
-  <tr>
-    <td align="center" width="25%"><a href="public/screenshots/05-notion-and-excel-templates.png"><img src="public/screenshots/05-notion-and-excel-templates.png" width="100%"></a><br><sub><b>Notion &amp; Excel Templates</b></sub></td>
-    <td align="center" width="25%"><a href="public/screenshots/06-app-scoring-legend.png"><img src="public/screenshots/06-app-scoring-legend.png" width="100%"></a><br><sub><b>Scoring Legend</b></sub></td>
-    <td align="center" width="25%"><a href="public/screenshots/07-app-dashboard-radar.png"><img src="public/screenshots/07-app-dashboard-radar.png" width="100%"></a><br><sub><b>Dashboard &amp; Radar</b></sub></td>
-    <td align="center" width="25%"><a href="public/screenshots/08-app-investment-priorities.png"><img src="public/screenshots/08-app-investment-priorities.png" width="100%"></a><br><sub><b>Priority Gaps</b></sub></td>
-  </tr>
-</table>
-
-<p align="center">
-  <a href="https://link.excalidraw.com/l/1U6BgkXrdYQ/tLdWtKGDaG"><b>🔗 Open the full walkthrough →</b></a>
-</p>
-
-**[More Screenshots](SCREENSHOTS.md)** - See the application in action
-
 ## 🚪 Choose Your Door
 
 The same NIST CSF 2.0 guidance, flattened into proper tables, ships in four formats. Pick the one that fits how you work — you don't need to install the app to get value from this repo:
@@ -64,7 +78,7 @@ The same NIST CSF 2.0 guidance, flattened into proper tables, ships in four form
 |------|----------|------------|
 | 📊 **Spreadsheets** | Excel / Power Query users; feeding your AI assistant; zero-tooling quick start | [GET_THE_SPREADSHEETS/](GET_THE_SPREADSHEETS/) |
 | 📝 **Notion template** | Individuals and small teams who want a free, dynamic CSF database — no GRC tool budget needed | [GET_THE_NOTION_TEMPLATE/](GET_THE_NOTION_TEMPLATE/) |
-| 💻 **React app** | Consultants and analysts who want a guided assessment workflow ([or just try the demo](https://csf-profile-app.pages.dev)) | [INSTALL_THE_APP/](INSTALL_THE_APP/) or [Installation](#installation-and-setup) below |
+| 💻 **React app** | Anyone tracking a quarterly score, and consultants and analysts who want a guided assessment workflow ([or just try the demo](https://csf-profile-app.pages.dev)) | [INSTALL_THE_APP/](INSTALL_THE_APP/) or [Installation](#installation-and-setup) below |
 | 🎓 **Practice case study** | Career-changers building a GRC portfolio — run a full assessment of fictional "Alma Security" | [ASSESSMENT_CATALOG/](ASSESSMENT_CATALOG/) |
 
 ## 🤝 Contributing
@@ -144,9 +158,11 @@ macOS typically comes with Git pre-installed. You only need to install Node.js:
 4. **Access the application**
    Open your browser and navigate to [http://localhost:3000](http://localhost:3000)
 
+[INSTALL_THE_APP](INSTALL_THE_APP/) covers two more options: installing the web app from Chrome or Edge so it works offline, and building the desktop version.
+
 ## Encrypted Exports (.enc.csv)
 
-Some exports support optional password protection. If you provide a password, the downloaded file will be named like:
+Exporting assessments to CSV offers optional password protection. If you provide a password, the downloaded file will be named like:
 
 - `assessments_YYYY-MM-DD.enc.csv`
 
@@ -196,7 +212,14 @@ The easiest approach for all platforms is to use a `.env` file in the project ro
 1. Copy `.env.example` to `.env`
 2. Edit `.env` and fill in your values
 3. The `.env` file is automatically excluded from version control
-4. Run `npm start` as normal
+4. Start the backend from the project root, in its own terminal:
+
+   ```bash
+   npm --prefix server install
+   node server/index.js
+   ```
+
+5. Run `npm start` as normal. If it was already running, restart it so it picks up `REACT_APP_API_URL`.
 
 **Important Security Notes:**
 - Never commit your `.env` file to version control
@@ -235,41 +258,11 @@ Docker support is planned for a future release. Draft Docker files are available
 
 *Contributed by [@SecBurg](https://github.com/SecBurg)*
 
-## Export Options
-
-File-based exports run entirely in the browser — no backend required:
-- **CSV Export**: Import into Excel, Google Sheets, or any spreadsheet tool
-- **JSON Export**: Import into Jira via the Jira Importers plugin, or use with other tools
-
 ## Features
-
-### CSV Import and Export
-
-#### Export CSV
-
-The Export CSV function allows you to:
-
-* Export your entire assessment database to a CSV file
-* Include all control details, observations, scores, and action plans
-* Generate date-stamped files for version control
-* Add it to the companion Excel template for reporting
-
-To export your data, click the "Export CSV" button in the controls view. The file will be automatically downloaded with a filename that includes the current date.
-
-#### Import CSV
-
-The Import CSV function allows you to:
-
-* Import assessment data from a CSV file
-* Update your assessment with data from external sources
-* Restore from a previous export
-* Collaborate by sharing and merging assessment files
-
-**Important Note:** Importing a CSV will overwrite all data currently in the database. Make sure to export your current data first if you want to preserve it. CSV files are particularly useful for creating charts and visualizations in Excel or other spreadsheet applications.
 
 ### Quarterly Profile
 
-The app opens on the **Overview**: the current quarter's overall and per-function scores, the change since the previous quarter, the biggest movers, what is not scored yet, and the latest commentary. Behind it, the quarterly profile scores a company once a quarter against the 22 CSF 2.0 categories, with one selected subcategory in each.
+The app opens on the **Overview**: the current quarter's overall and per-function scores, the change since the previous quarter, the biggest movers, what is not scored yet, and the latest commentary. Behind it, the quarterly profile scores a company once a quarter against the 22 CSF 2.0 categories, with one selected subcategory in each. You can keep profiles for several companies.
 
 * **Assess**: Score each selected subcategory from 1 to 10. Expand a row to change its subcategory or note what improved or changed. A category you have not scored stays "Not scored" and is left out of the averages.
 * **Compare**: See any two quarters side by side, by category, by function, and overall. Expand a row to read the commentary behind a change.
@@ -297,9 +290,41 @@ The header row and the note are optional. A preview marks each row ready, duplic
 
 Only `http://` and `https://` addresses are accepted. The app never contacts them; they open in a new tab when you click. They are left out of shareable copies unless you include private data.
 
+### Detailed Assessment
+
+Use this when one score per category is not enough, for example for an audit or a client engagement. It is separate from the quarterly profile: scoring one does not change the other.
+
+* **Assessments**: Choose which requirements or controls are in scope. For each one, record a current and a target score every quarter, the assessment methods used, and your observations. Test procedures from the community catalog sit beside the score.
+* **Artifacts and Findings**: Keep a register of evidence, and track each gap with its root cause, owner, due date and remediation plan.
+* **Dashboard**: See scores against targets by function and quarter, evidence coverage and priority gaps.
+* **Reports**: Create an executive summary (PDF) or an audit report from the **Reports** menu in the toolbar.
+
+Importing controls from Notion is under review in [#404](https://github.com/CPAtoCybersecurity/csf_profile/pull/404).
+
+### AI Assistant (Optional)
+
+The **AI** page analyzes gaps in an assessment, suggests how to close them, and answers questions. It uses either [Ollama](https://ollama.com), which runs on your own computer, or [Claude](#claude-ai-assistant-server-side-key), which sends your request to Anthropic through a backend you run. Everything else works without it.
+
 ### Backups
 
-Everything is kept in your browser. **Back up now**, in the toolbar and in Settings, downloads the complete database, including quarterly profiles and their links, assessments, evidence and inventory. Restore it from **Settings > Backup and restore**. The History log, theme and AI settings are not part of a backup.
+Everything is kept in your browser, so clearing your browser's site data deletes it. **Back up now**, in the toolbar and in Settings, downloads the complete database as one JSON file, including quarterly profiles and their links, assessments, evidence and inventory. The History log, theme and AI settings are not part of a backup.
+
+* **Store it somewhere private.** Backup files are not encrypted.
+* **Restoring replaces everything.** **Settings > Backup and restore** swaps all current data for the contents of the file. It does not merge the two.
+* **Restore into the same version or a newer one.** An older version of the app refuses a newer backup. Older backups still restore here.
+* **Share a copy, not a backup.** On the same page, **Shareable Copy** leaves out your quarterly profiles and their links unless you choose to include private data.
+* **Set a reminder.** The same page can remind you daily, weekly, monthly or quarterly.
+
+### CSV and JSON Files
+
+File-based exports run entirely in the browser — no backend required.
+
+* **CSV export**: Controls, Assessments, Artifacts, Findings, Users and History each have an export button. Files open in Excel, Google Sheets, or any spreadsheet tool, and most names include the date.
+* **JSON export**: Controls also export as JSON.
+* **Jira and Confluence**: **Settings > CSV exchange** exports CSV files laid out for them.
+* **CSV import**: Importing controls **replaces** all your current controls. Importing assessments, artifacts or findings **adds** to what you have. Back up first either way.
+
+Quarterly profiles have no CSV export. A backup file is how you move them to another browser.
 
 ## Navigation
 
@@ -310,7 +335,7 @@ Everything is kept in your browser. **Back up now**, in the toolbar and in Setti
 
 ## Scoring System
 
-The tool uses a scoring system from 0-10 to assess the current and desired state of each control. It comes from the Mastering Cyber Resilience textbook by AKYLADE.
+The tool uses a scoring system from 0-10. It comes from the Mastering Cyber Resilience textbook by AKYLADE. Quarterly profiles use whole numbers from 1 to 10. Detailed assessments score the current and desired state of each item from 0 to 10, or on a 5-point maturity scale that you choose when you create the assessment.
 
 * **0-1.9**: Insecurity - Organization rarely or never implements this control
 * **2.0-4.9**: Some Security - Organization sometimes implements this control, but unreliably
@@ -326,7 +351,9 @@ Thank you to everyone who has helped build this project.
 | Name | GitHub |
 | --- | --- |
 | bad-antics | [@bad-antics](https://github.com/bad-antics) |
+| bturnbough81 | [@bturnbough81](https://github.com/bturnbough81) |
 | Caitlin "Kat" Gifford | [@sadako000](https://github.com/sadako000) |
+| Chandra Shekar | [@chandra-64](https://github.com/chandra-64) |
 | DrDoom26 | [@DrDoom26](https://github.com/DrDoom26) |
 | Eric | [@ericrihm](https://github.com/ericrihm) |
 | Evan Oseen | [@evanoseen](https://github.com/evanoseen) |
@@ -345,6 +372,8 @@ Thank you to everyone who has helped build this project.
 | Shafqat Baloch | [@shafqat-baloch786](https://github.com/shafqat-baloch786) |
 | Ved K | [@Ved178](https://github.com/Ved178) |
 | Vineeth Wilson | [@vineethwilson15](https://github.com/vineethwilson15) |
+
+@bturnbough81 is credited for reporting [#354](https://github.com/CPAtoCybersecurity/csf_profile/issues/354), [#355](https://github.com/CPAtoCybersecurity/csf_profile/issues/355), [#356](https://github.com/CPAtoCybersecurity/csf_profile/issues/356) and [#357](https://github.com/CPAtoCybersecurity/csf_profile/issues/357), which led to fixes.
 
 New here? [CONTRIBUTING.md](CONTRIBUTING.md) explains how to join this list. Notes on a few early contributions live in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 

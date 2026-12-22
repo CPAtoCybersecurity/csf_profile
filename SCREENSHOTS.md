@@ -1,85 +1,115 @@
 # CSF Profile Assessment Database - Screenshots
 
+All screenshots show the fictional company "Alma Security". The detailed assessment, evidence and findings ship with the app as sample data. The quarterly profile does not: it starts empty. The one shown here uses scores from the [case study](ASSESSMENT_CATALOG/7_CISO_Self_Assessment/), rounded down to whole numbers, and its links go to made-up addresses.
+
+**Quarterly profile:** [Overview](#overview) · [Assess](#assess) · [Import links](#import-links) · [Compare](#compare) · [Trend](#trend)
+
+**Detailed assessment:** [Dashboard](#dashboard) · [Requirements](#requirements) · [Controls](#controls) · [Assessments](#assessments)
+
+**Evidence and admin:** [Artifacts](#artifacts) · [Findings](#findings) · [Scoring reference](#scoring-reference) · [Users](#users) · [Backup and restore](#backup-and-restore) · [Encrypted exports](#encrypted-exports)
+
+## Overview
+
+The app opens here. It shows the latest quarter's overall score, the score for each CSF function, the biggest movers since the previous quarter, the latest commentary, and any category that is not scored yet.
+
+![Quarterly overview with an overall score of 4.95 for Q4 2026](public/screenshots/quarterly-overview.png)
+
+Every page also has a dark mode. The switch is in the toolbar.
+
+![The same overview in dark mode](public/screenshots/quarterly-overview-dark.png)
+
+## Assess
+
+Score one subcategory in each of the 22 categories from 1 to 10. Expand a row to change its subcategory, add commentary, or link the controls, documents and tests behind the score. Last quarter's commentary appears under the box.
+
+![Scoring Q4 2026, with the Risk Management Strategy row expanded](public/screenshots/quarterly-assess.png)
+
+## Import links
+
+Add many links at once from pasted rows or a CSV file. The preview marks each row ready, duplicate or rejected before anything is added.
+
+![Preview of links to import, with one duplicate and one rejected row](public/screenshots/import-links.png)
+
+## Compare
+
+Put any two quarters side by side, and filter to what improved, declined or stayed the same. Expand a row to read the commentary behind a change and open its links.
+
+![Comparing Q3 2026 with Q4 2026](public/screenshots/quarterly-compare.png)
+
+## Trend
+
+Follow the overall and per-function averages across every quarter. The shaded band marks scores above 8, "Too Much Security".
+
+![Average scores from Q2 to Q4 2026](public/screenshots/quarterly-trend.png)
+
+---
+
 ## Dashboard
 
-The Dashboard provides visual analytics including:
-- **Function Scores by Quarter** - Pivot table showing Actual, Target, and Variance scores for each CSF function
-- **Function Actual vs Target** - Bar chart comparing actual scores against targets with gap visualization
-- **CSF Subcategories** - Radar chart and detailed subcategory breakdown
+The dashboard for a detailed assessment. It compares actual scores with targets by function and quarter. Further down are evidence completeness, assessment status, controls by owner and priority gaps.
 
-![Dashboard](public/screenshots/Dashboard.png)
-![Dashboard](public/screenshots/Darkmode_Dashboard.png)
----
+![Detailed assessment dashboard](public/screenshots/detailed-dashboard.png)
 
-## Requirements & Implementation Descriptions
+## Requirements
 
-The Requirements page is the primary interface for managing CSF assessment data. Features include:
-- Sortable and filterable table of all implementation examples
-- Quick status indicators for In Scope and completion status
-- Import/Export CSV functionality
-- Detailed side panel for viewing and editing individual items
+Search and filter the CSF 2.0 implementation examples, and see which ones have an owner, artifacts or findings.
 
-![Requirements Overview](public/screenshots/Darkmode_Requirements.png)
+![Requirements table](public/screenshots/requirements.png)
 
----
+Select a row to open its details: the category and subcategory descriptions, the NIST implementation example, and how the organization implements it.
 
-## Assessments (Control Evaluations)
+![Requirement detail panel](public/screenshots/requirement-detail.png)
 
-Manage multiple assessments side by side — each with its own scope, completion tracking, and import/export. The pre-loaded Alma Security assessments demonstrate the full workflow.
+## Controls
 
-![Assessments — Control Evaluations](public/screenshots/Assessment.png)
+Record how each control is implemented, with its status, owner, stakeholders and linked requirements.
 
-## Requirement Detail Panel
+![Controls table](public/screenshots/controls.png)
 
-Click any requirement row to open the detail panel: framework mapping, category and subcategory descriptions, the NIST implementation example, and the documented implementation with quarterly observations.
+## Assessments
 
-![Requirement Detail Panel](public/screenshots/Observations.png)
+Keep several assessments side by side, each with its own scope and progress.
+
+![Assessments list](public/screenshots/assessments.png)
+
+Open an assessment and select **Score Assessment** to work through it. The test procedure is on the left. The assessment methods, scores and observations for each quarter are on the right.
+
+![Scoring DE.AE-02 in the detailed assessment](public/screenshots/detailed-scoring.png)
 
 ---
 
-## Encrypted Exports (Optional Password Protection)
+## Artifacts
 
-Some exports support optional password protection. When you choose to encrypt an export, the app prompts you for a password and downloads an encrypted file with an `.enc.csv` suffix. This is intended for secure storage/backup and will not open directly in Excel or a text editor until it is decrypted.
+Keep a register of the evidence that supports an assessment. Import or export it as CSV.
 
-![Encrypted Export Password Dialog](public/screenshots/Encrypted_Export_Password_Dialog.png)
+![Artifacts table](public/screenshots/evidence-artifacts.png)
 
----
-## Scoring Legend (Reference Tab)
+## Findings
 
-The Scoring Legend provides guidance for evaluating security controls using the scoring system from Simply Cyber Academy. Color-coded rows indicate security posture: yellow for "Some Security," green for "Just Right," and red for insufficient or excessive security.
+Track each gap with its priority, status, root cause, owner, due date and remediation plan.
 
-![Scoring Legend](public/screenshots/References.png)
+![Finding with a remediation plan](public/screenshots/finding-detail.png)
 
----
+## Scoring reference
 
-## Evidence
+The scoring legend behind every score, from the Mastering Cyber Resilience textbook by AKYLADE. Red marks too little or too much security, yellow marks "Some Security", and green marks "Just Right".
 
-The Evidence page manages audit artifacts that support assessment findings. Features include:
-- Artifact ID, Name, and Description
-- External links to evidence documents
-- Linked Subcategory IDs for "test once, assure many" efficiency
-- Import/Export functionality
+![Scoring reference](public/screenshots/scoring-reference.png)
 
-![Evidence](public/screenshots/Darkmode_Artifacts.png)
+## Users
 
----
+List the people you assign as owners, assessors and stakeholders. These are records, not logins.
 
-## Findings & Remediation
+![Users page](public/screenshots/user-management.png)
 
-Track findings and their remediation for controls that need improvement:
-- Priority, status, and root cause per finding
-- Remediation owner assignment and due dates
-- Detailed remediation action plans
+## Backup and restore
 
-![Findings and Remediation](public/screenshots/Remediation_Plans.png)
+Download the complete database, restore it, and choose how often to be reminded. Backup files are not encrypted.
 
----
+![Backup and restore settings](public/screenshots/settings-backup.png)
 
-## User Management
+## Encrypted exports
 
-Manage users involved in the assessment process:
-- Add new users with Name, Title, and Email
-- Import/Export user lists via CSV
-- Users can be assigned as Owners, Stakeholders, Auditors, or Remediation Owners
+When you export assessments to CSV, you can set a password. The download is then an encrypted `.enc.csv` file. The README explains [how to decrypt it](README.md#how-to-decrypt).
 
-![User Management](public/screenshots/User_Management.png)
+![Export dialog with an optional password](public/screenshots/encrypted-export.png)

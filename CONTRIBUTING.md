@@ -117,7 +117,7 @@ Keep a pull request to one fix, one feature, or one subcategory. If the idea is 
 1. CI runs tests, the build, lint on changed JavaScript, the catalog checks, a Markdown link check, and a guard that blocks private data files.
 2. A maintainer reads the pull request and may leave comments. Questions and small change requests are normal.
 3. Maintainers are volunteers, so a review can take a little while.
-4. When the pull request merges, you are added to the [Contributors](README.md#contributors) list in the README. You can add your own row in that pull request if you prefer.
+4. When the pull request merges, you are added to the [Contributors](README.md#contributors) list in the README. You can add your own row in that pull request if you prefer. People whose issue reports lead to a fix can be credited there too.
 
 A draft pull request is a fine way to ask for an early look.
 
