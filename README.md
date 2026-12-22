@@ -329,7 +329,7 @@ The **AI** page analyzes gaps in an assessment, suggests how to close them, and 
 
 ### Backups
 
-Everything is kept in your browser, so clearing your browser's site data deletes it. **Back up now**, in the toolbar and in Settings, downloads the complete database as one JSON file, including quarterly profiles and their links, assessments, evidence and inventory. The History log, theme and AI settings are not part of a backup.
+Everything is kept in your browser, so clearing your browser's site data deletes it. **Back up now**, in the toolbar and in Settings, downloads the complete database as one JSON file, including quarterly profiles and their links, assessments, evidence and inventory. The History log, theme, AI settings and your Notion Import choices are not part of a backup.
 
 * **Store it somewhere private.** Backup files are not encrypted.
 * **Restoring replaces everything.** **Settings > Backup and restore** swaps all current data for the contents of the file. It does not merge the two.
@@ -353,7 +353,7 @@ Quarterly profiles have no CSV export. A backup file is how you move them to ano
 * **Quarterly profile**: Overview, Assess, Compare and Trend
 * **Detailed assessment**: Dashboard, Requirements, Controls, Assessments and Metrics, for scoring individual NIST implementation examples
 * **Evidence**: Inventory, Artifacts and Findings
-* **Admin**: Reference (the scoring legend), History, Users, AI and Settings
+* **Admin**: Reference (the scoring legend), History, Users, Notion Import, AI and Settings
 
 ## Scoring System
 
