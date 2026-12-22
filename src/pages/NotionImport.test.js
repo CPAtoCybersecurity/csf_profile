@@ -5,6 +5,7 @@ import NotionImport from './NotionImport';
 import useAuditLogStore from '../stores/auditLogStore';
 import useControlsStore from '../stores/controlsStore';
 import useNotionStore from '../stores/notionStore';
+import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
 import useRequirementsStore from '../stores/requirementsStore';
 import useUserStore, { DEFAULT_USERS } from '../stores/userStore';
 import { buildShareableExport, exportAllDataJSON } from '../utils/dataExport';
@@ -64,6 +65,7 @@ beforeEach(() => {
   global.fetch = jest.fn(async (url) => respond[url.replace(/^.*\/api\/notion/, '').split('?')[0]]());
 
   useControlsStore.setState({ controls: [] });
+  useQuarterlyProfileStore.setState({ quarterlyProfiles: [] });
   useUserStore.setState({ users: DEFAULT_USERS });
   useAuditLogStore.setState({ entries: [] });
   useNotionStore.setState({
@@ -270,6 +272,36 @@ test('share exports leave out the Notion link; complete backups keep it', async 
   expect(JSON.stringify(exportAllDataJSON(stores))).toContain('app.notion.com');
   expect(JSON.stringify(buildShareableExport(stores))).not.toContain('notion');
   expect(JSON.stringify(buildShareableExport(stores, { includePrivate: true }))).not.toContain('notion');
+});
+
+test('one complete backup carries the Notion link and the quarterly links, and a shareable copy carries neither', async () => {
+  renderPage();
+  await importAll();
+  const quarterly = useQuarterlyProfileStore.getState();
+  const { id } = quarterly.createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
+  quarterly.addLinks(id, [{
+    subcategoryId: 'GV.OC-01', type: 'control', title: 'Charter review', url: 'https://grc.example.com/controls/1', note: ''
+  }]);
+  const stores = { controlsStore: useControlsStore, quarterlyProfileStore: useQuarterlyProfileStore };
+  const backup = JSON.parse(JSON.stringify(exportAllDataJSON(stores)));
+  const share = JSON.stringify(buildShareableExport(stores));
+  expect(JSON.stringify(backup)).toContain('grc.example.com');
+  expect(share).not.toContain('notion');
+  expect(share).not.toContain('grc.example.com');
+
+  const savedSync = getControl('GV.OC-01').notionSync;
+  const savedProfiles = useQuarterlyProfileStore.getState().quarterlyProfiles;
+  act(() => {
+    useControlsStore.getState().setControls([]);
+    useQuarterlyProfileStore.setState({ quarterlyProfiles: [] });
+    importCompleteDatabase(
+      { formatVersion: backup.formatVersion, data: { controls: backup.data.controls, quarterlyProfiles: backup.data.quarterlyProfiles } },
+      stores,
+      { backupFirst: false }
+    );
+  });
+  expect(getControl('GV.OC-01').notionSync).toEqual(savedSync);
+  expect(useQuarterlyProfileStore.getState().quarterlyProfiles).toEqual(savedProfiles);
 });
 
 test('restoring controls from a backup keeps the sync state, so the next sync is clean', async () => {

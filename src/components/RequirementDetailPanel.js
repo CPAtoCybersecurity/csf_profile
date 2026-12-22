@@ -84,6 +84,7 @@ const RequirementDetailPanel = ({ requirement, onClose, onSave, controls = [], a
       ref={panelRef}
       style={{
         width: `${panelWidth}px`,
+        maxWidth: '100vw',
         position: 'fixed',
         top: 0,
         right: 0,

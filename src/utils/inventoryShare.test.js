@@ -18,6 +18,7 @@ import useMetricsStore from '../stores/metricsStore';
 import useOrgProfileStore from '../stores/orgProfileStore';
 import useInventoryStore from '../stores/inventoryStore';
 import useCommentsStore from '../stores/commentsStore';
+import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
 
 const stores = () => ({
   controlsStore: useControlsStore,
@@ -30,7 +31,8 @@ const stores = () => ({
   metricsStore: useMetricsStore,
   orgProfileStore: useOrgProfileStore,
   inventoryStore: useInventoryStore,
-  commentsStore: useCommentsStore
+  commentsStore: useCommentsStore,
+  quarterlyProfileStore: useQuarterlyProfileStore
 });
 
 // Canary strings: a system identity, an internal admin URL, an external

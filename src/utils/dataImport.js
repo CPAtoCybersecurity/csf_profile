@@ -40,6 +40,7 @@ import { stampSeededDemoUsers } from '../stores/userStore';
 import { stampSeededDemoControls, normalizeControlFields } from '../stores/controlsStore';
 import { normalizeSystemFields } from '../stores/inventoryStore';
 import { normalizeCommentFields } from '../stores/commentsStore';
+import { normalizeQuarterlyProfiles } from './quarterlyProfile';
 
 // Sections a restore knows how to apply, with the store + bulk setter each uses.
 // Format-2 exports carry no metrics section — it is simply skipped (untouched),
@@ -57,7 +58,9 @@ const SECTIONS = [
   // Format 7. Absent in older files → skipped, so a pre-comments backup (or a
   // share export, which OMITS the section) leaves the receiver's comments
   // untouched rather than wiping them.
-  { key: 'comments', store: 'commentsStore', setter: 'setComments' }
+  { key: 'comments', store: 'commentsStore', setter: 'setComments' },
+  // Format 8. Absent in older files and default share exports → skipped.
+  { key: 'quarterlyProfiles', store: 'quarterlyProfileStore', setter: 'setQuarterlyProfiles' }
 ];
 
 /**
@@ -158,13 +161,16 @@ export const validateDatabaseExport = (parsed) => {
   return { ok: errors.length === 0, errors, warnings, counts };
 };
 
+const countLinks = (profiles) =>
+  profiles.reduce((total, profile) => total + (Array.isArray(profile?.links) ? profile.links.length : 0), 0);
+
 /**
  * Replace application data with the contents of a validated export.
  * @param {Object} parsed - JSON.parse result of the uploaded file
  * @param {Object} stores - Same store map exportAllDataJSON receives
  * @param {Object} [options]
  * @param {boolean} [options.backupFirst=true] - Download a pre-restore backup
- * @returns {{ applied: string[], skipped: string[], counts: Object }}
+ * @returns {{ applied: string[], skipped: string[], counts: Object, droppedLinks: number }}
  */
 export const importCompleteDatabase = (parsed, stores, { backupFirst = true } = {}) => {
   const validation = validateDatabaseExport(parsed);
@@ -291,6 +297,16 @@ export const importCompleteDatabase = (parsed, stores, { backupFirst = true } = 
     data.comments = normalizeCommentFields({ comments: data.comments }).comments;
   }
 
+  // Quarterly profiles (format 8): the page indexes every category of every
+  // quarter, so a hand-edited or truncated record is repaired before it lands.
+  // Links (format 9) with an unsafe URL are dropped, and the count is reported.
+  let droppedLinks = 0;
+  if (Array.isArray(data.quarterlyProfiles)) {
+    const incoming = countLinks(data.quarterlyProfiles);
+    data.quarterlyProfiles = normalizeQuarterlyProfiles(data.quarterlyProfiles);
+    droppedLinks = incoming - countLinks(data.quarterlyProfiles);
+  }
+
   // Resolve every write BEFORE applying any, so a missing setter can never
   // leave the stores half-restored.
   SECTIONS.forEach(({ key, store, setter }) => {
@@ -341,5 +357,5 @@ export const importCompleteDatabase = (parsed, stores, { backupFirst = true } = 
     throw new Error(`Restore failed mid-apply and was rolled back: ${error.message}`);
   }
 
-  return { applied, skipped, counts: validation.counts };
+  return { applied, skipped, counts: validation.counts, droppedLinks };
 };

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { X, Building2, Server, Shield, Gem, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useOrgProfileStore, { EMPTY_PROFILE } from '../stores/orgProfileStore';
 import { INFRA_PRESET_LABELS } from '../utils/infraPresets';
+import Dialog from './ui/Dialog';
 
 /**
  * Optional org-profile mini-wizard. Five questions, every one skippable,
@@ -69,7 +70,8 @@ const ChipPicker = ({ presets, value, onChange, placeholder }) => {
           }
         }}
         placeholder={placeholder}
-        className="w-full p-2 text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white"
+        aria-label={placeholder}
+        className="field w-full"
       />
     </div>
   );
@@ -91,38 +93,38 @@ const OrgProfileWizard = ({ onClose }) => {
 
   const steps = [
     {
-      icon: Building2,
       title: 'What kind of business is it?',
       body: (
         <div className="space-y-3">
           <div>
-            <label className="text-sm text-gray-600 dark:text-gray-300 block mb-1">Organization name</label>
+            <label className="form-label" htmlFor="org-orgName">Organization name</label>
             <input
+              id="org-orgName"
               type="text"
               value={draft.orgName}
               onChange={(e) => patch({ orgName: e.target.value })}
               placeholder="e.g. Northwind Insurance"
-              className="w-full p-2 text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white"
+              className="field w-full"
             />
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               Used to substitute the case study's fictional "Alma Security" in attached procedures.
             </p>
           </div>
           <div>
-            <label className="text-sm text-gray-600 dark:text-gray-300 block mb-1">Industry / what the business does</label>
+            <label className="form-label" htmlFor="org-industry">Industry / what the business does</label>
             <input
+              id="org-industry"
               type="text"
               value={draft.industry}
               onChange={(e) => patch({ industry: e.target.value })}
               placeholder="e.g. regional health insurer; B2B SaaS; manufacturing"
-              className="w-full p-2 text-sm border dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 dark:text-white"
+              className="field w-full"
             />
           </div>
         </div>
       )
     },
     {
-      icon: Building2,
       title: 'How big is the organization?',
       body: (
         <div className="space-y-2">
@@ -141,7 +143,6 @@ const OrgProfileWizard = ({ onClose }) => {
       )
     },
     {
-      icon: Server,
       title: 'Key IT infrastructure?',
       body: (
         <ChipPicker
@@ -153,7 +154,6 @@ const OrgProfileWizard = ({ onClose }) => {
       )
     },
     {
-      icon: Shield,
       title: 'Security tools in use?',
       body: (
         <ChipPicker
@@ -165,7 +165,6 @@ const OrgProfileWizard = ({ onClose }) => {
       )
     },
     {
-      icon: Gem,
       title: 'Crown jewels — your highest-value assets?',
       body: (
         <div className="space-y-2">
@@ -175,7 +174,7 @@ const OrgProfileWizard = ({ onClose }) => {
             onChange={(crownJewels) => patch({ crownJewels })}
             placeholder="e.g. customer PII database, payment platform — press Enter to add…"
           />
-          <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-lg p-3 text-xs text-amber-800 dark:text-amber-300">
+          <div className="callout callout-warning text-xs">
             This profile — especially crown jewels and tooling — is sensitive. It stays in this
             browser's local storage, is <strong>never included in share exports</strong> (tailored
             procedure text is swapped back to the community version), and rides complete backups
@@ -187,39 +186,31 @@ const OrgProfileWizard = ({ onClose }) => {
   ];
 
   const current = steps[step - 1];
-  const Icon = current.icon;
   const isLast = step === steps.length;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-lg">
-        <div className="flex items-center justify-between p-4 border-b dark:border-gray-700">
-          <h3 className="text-lg font-medium text-gray-900 dark:text-white flex items-center gap-2">
-            <Icon size={18} className="text-amber-600" />
-            Organization profile
-          </h3>
-          <button onClick={onClose} aria-label="Close">
-            <X size={18} className="text-gray-500" />
-          </button>
-        </div>
-
-        <div className="p-4">
-          <div className="flex items-center gap-1 mb-4">
-            {steps.map((_, i) => (
-              <div key={i} className={`h-1.5 flex-1 rounded-full ${i < step ? 'bg-amber-500' : 'bg-gray-200 dark:bg-gray-600'}`} />
+    <Dialog title="Organization profile" onClose={onClose}>
+        <div className="dialog-body">
+          <div className="flex items-center gap-1 mb-4" aria-hidden="true">
+            {steps.map((item, i) => (
+              <div
+                key={item.title}
+                className="flex-1"
+                style={{ height: 4, borderRadius: 2, background: i < step ? 'var(--accent)' : 'var(--border-color)' }}
+              />
             ))}
           </div>
-          <h4 className="font-medium text-gray-900 dark:text-white mb-3">
-            {step}. {current.title} <span className="text-xs font-normal text-gray-400">(optional)</span>
-          </h4>
+          <h3 className="font-medium text-gray-900 mb-3">
+            {step}. {current.title} <span className="text-xs font-normal text-gray-500">(optional)</span>
+          </h3>
           {current.body}
         </div>
 
-        <div className="flex items-center justify-between p-4 border-t dark:border-gray-700">
+        <div className="dialog-footer justify-between">
           <button
             type="button"
             onClick={onClose}
-            className="text-sm text-gray-500 dark:text-gray-400 hover:underline"
+            className="btn-terminal"
             title="Close without saving — you can set this up any time in Settings"
           >
             Skip all
@@ -229,7 +220,7 @@ const OrgProfileWizard = ({ onClose }) => {
               <button
                 type="button"
                 onClick={() => setStep(step - 1)}
-                className="px-3 py-2 text-sm border dark:border-gray-600 rounded-lg flex items-center gap-1 dark:text-gray-300"
+                className="btn-terminal"
               >
                 <ChevronLeft size={14} /> Back
               </button>
@@ -238,7 +229,7 @@ const OrgProfileWizard = ({ onClose }) => {
               <button
                 type="button"
                 onClick={() => setStep(step + 1)}
-                className="px-3 py-2 text-sm border dark:border-gray-600 rounded-lg dark:text-gray-300"
+                className="btn-terminal"
                 title="Skip this question"
               >
                 Skip
@@ -248,7 +239,7 @@ const OrgProfileWizard = ({ onClose }) => {
               <button
                 type="button"
                 onClick={finish}
-                className="px-4 py-2 text-sm bg-amber-700 hover:bg-amber-800 text-white rounded-lg font-medium"
+                className="btn-terminal btn-terminal-primary"
               >
                 Save profile
               </button>
@@ -256,15 +247,14 @@ const OrgProfileWizard = ({ onClose }) => {
               <button
                 type="button"
                 onClick={() => setStep(step + 1)}
-                className="px-4 py-2 text-sm bg-amber-700 hover:bg-amber-800 text-white rounded-lg font-medium flex items-center gap-1"
+                className="btn-terminal btn-terminal-primary"
               >
                 Next <ChevronRight size={14} />
               </button>
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 };
 

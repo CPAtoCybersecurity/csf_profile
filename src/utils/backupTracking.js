@@ -3,7 +3,9 @@
  */
 
 const STORAGE_KEYS = {
-  LAST_EXPORT: 'csf_last_export_date',
+  // A new key on purpose: dates under csf_last_export_date came from CSV exports
+  // of requirements alone, so they never meant everything was backed up.
+  LAST_EXPORT: 'csf_last_backup_date',
   FIRST_VISIT: 'csf_first_visit_acknowledged',
   BACKUP_REMINDER_FREQUENCY: 'csf_backup_reminder_frequency',
   LAST_REMINDER: 'csf_last_reminder_shown',

@@ -37,7 +37,11 @@ const useUIStore = create(
       // Quarter selection (1 = Q1, 2 = Q2, 3 = Q3, 4 = Q4)
       selectedQuarter: 1,
 
-      // Audit report modal — requested from the terminal status bar,
+      // Company open in the quarterly views; null means the latest edited one
+      activeProfileId: null,
+      setActiveProfileId: (id) => set({ activeProfileId: id }),
+
+      // Audit report modal — requested from the toolbar,
       // consumed by the Dashboard page which owns the modal.
       auditModalRequested: false,
       requestAuditModal: () => set({ auditModalRequested: true }),
@@ -114,6 +118,7 @@ const useUIStore = create(
         darkMode: state.darkMode,
         itemsPerPage: state.itemsPerPage,
         detailPanelOpen: state.detailPanelOpen,
+        activeProfileId: state.activeProfileId,
       }),
     }
   )

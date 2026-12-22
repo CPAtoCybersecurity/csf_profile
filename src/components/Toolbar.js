@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { ChevronDown, DatabaseBackup, FileText, Keyboard, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useUIStore from '../stores/uiStore';
 import useAssessmentsStore from '../stores/assessmentsStore';
@@ -9,6 +10,8 @@ import useArtifactStore from '../stores/artifactStore';
 import AutoSaveIndicator from './AutoSaveIndicator';
 import UndoRedoButtons from './UndoRedoButtons';
 import ThemeToggle from './ThemeToggle';
+import ActionMenu from './ui/ActionMenu';
+import { findNavItem } from './Navigation';
 import { generateExecutiveSummary } from '../utils/executiveSummaryPDF';
 import { filterByScope } from '../utils/assessmentScope';
 import {
@@ -19,37 +22,101 @@ import {
 
 const QUARTERS = [1, 2, 3, 4];
 
-/**
- * The top toolbar of the main column — successor to the dense navy
- * TerminalStatusBar strip. Same controls and the same behavior; what changed
- * is that it sits inside the content column at normal weight instead of
- * spanning the viewport as a 22px intel feed. The SYS / USER / CONN readouts
- * the old strip carried were decoration, not state, and did not come across.
- */
-const Toolbar = ({ onBackupClick }) => {
-  const navigate = useNavigate();
-  const location = useLocation();
+// The detailed-assessment pages that follow the selected assessment, and the
+// two of them that also follow the quarter. Nothing else reads these controls.
+const ASSESSMENT_PAGES = ['/dashboard', '/requirements', '/controls', '/assessments', '/artifacts', '/findings'];
+const QUARTER_PAGES = ['/dashboard', '/assessments'];
 
+const AssessmentControls = ({ pathname }) => {
+  const navigate = useNavigate();
   const selectedQuarter = useUIStore((s) => s.selectedQuarter);
   const setSelectedQuarter = useUIStore((s) => s.setSelectedQuarter);
   const requestAuditModal = useUIStore((s) => s.requestAuditModal);
 
-  const assessments = useAssessmentsStore((s) => s.assessments || []);
+  const assessments = useAssessmentsStore((s) => s.assessments);
   const currentAssessmentId = useAssessmentsStore((s) => s.currentAssessmentId);
   const setCurrentAssessmentId = useAssessmentsStore((s) => s.setCurrentAssessmentId);
+  const current = assessments.find((a) => a.id === currentAssessmentId);
 
-  const requirements = useRequirementsStore((s) => s.requirements || []);
-  const findings = useFindingsStore((s) => s.findings || []);
-  const artifacts = useArtifactStore((s) => s.artifacts || []);
+  const handleExportSummary = () => {
+    try {
+      generateExecutiveSummary({
+        assessment: current,
+        requirements: useRequirementsStore.getState().requirements,
+        // Only this assessment's records belong in its summary (issue #297)
+        findings: filterByScope(useFindingsStore.getState().findings, current.id),
+        artifacts: filterByScope(useArtifactStore.getState().artifacts, current.id),
+        selectedQuarter,
+      });
+    } catch (err) {
+      // Toast is transient, so keep a durable trace of the failure.
+      console.error('Export summary failed:', err);
+      toast.error(`Export failed: ${err.message || err}`);
+    }
+  };
 
-  // Backup indicator state (mirrors LastBackupIndicator behavior)
-  const [backupAge, setBackupAge] = useState(() => getTimeSinceLastExport());
-  const [backupLevel, setBackupLevel] = useState(() => getBackupWarningLevel());
+  // The Dashboard page owns the audit report dialog.
+  const handleAuditReport = () => {
+    requestAuditModal();
+    if (pathname !== '/dashboard') navigate('/dashboard');
+  };
+
+  return (
+    <div className="app-toolbar-context">
+      <label className="app-toolbar-label" htmlFor="toolbar-assessment">Assessment</label>
+      <select
+        id="toolbar-assessment"
+        className="app-toolbar-select"
+        value={currentAssessmentId || ''}
+        onChange={(e) => setCurrentAssessmentId(e.target.value || null)}
+      >
+        <option value="">Select an assessment…</option>
+        {assessments.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name || a.id}{a.year ? ` (${a.year})` : ''}
+          </option>
+        ))}
+      </select>
+
+      {QUARTER_PAGES.includes(pathname) && (
+        <span className="app-toolbar-segmented" role="group" aria-label="Assessment quarter">
+          {QUARTERS.map((q) => (
+            <button
+              key={q}
+              type="button"
+              aria-pressed={selectedQuarter === q}
+              className={`app-toolbar-segment${selectedQuarter === q ? ' is-active' : ''}`}
+              onClick={() => setSelectedQuarter(q)}
+            >
+              Q{q}
+            </button>
+          ))}
+        </span>
+      )}
+
+      {current && (
+        <ActionMenu
+          label="Reports for this assessment"
+          items={[
+            { label: 'Executive summary (PDF)', Icon: FileText, onSelect: handleExportSummary },
+            { label: 'Audit report', Icon: ShieldCheck, onSelect: handleAuditReport },
+          ]}
+        >
+          Reports <ChevronDown size={14} aria-hidden="true" />
+        </ActionMenu>
+      )}
+    </div>
+  );
+};
+
+const BackupStatus = ({ onBackupClick }) => {
+  const [age, setAge] = useState(getTimeSinceLastExport);
+  const [level, setLevel] = useState(getBackupWarningLevel);
 
   useEffect(() => {
     const refresh = () => {
-      setBackupAge(getTimeSinceLastExport());
-      setBackupLevel(getBackupWarningLevel());
+      setAge(getTimeSinceLastExport());
+      setLevel(getBackupWarningLevel());
     };
     refresh();
     const id = setInterval(refresh, 60000);
@@ -60,149 +127,60 @@ const Toolbar = ({ onBackupClick }) => {
     };
   }, []);
 
-  const handleAssessmentChange = (e) => {
-    const v = e.target.value;
-    setCurrentAssessmentId(v || null);
-  };
-
-  const currentAssessment = assessments.find((a) => a.id === currentAssessmentId);
-  const hasAssessment = Boolean(currentAssessment);
-
-  const handleExportSummary = useCallback(() => {
-    if (!hasAssessment) {
-      toast.error('Select an assessment first');
-      return;
-    }
-    try {
-      generateExecutiveSummary({
-        assessment: currentAssessment,
-        requirements,
-        // Only this assessment's records belong in its summary (issue #297)
-        findings: filterByScope(findings, currentAssessment.id),
-        artifacts: filterByScope(artifacts, currentAssessment.id),
-        selectedQuarter,
-      });
-    } catch (err) {
-      // Toast is transient — keep a durable trace so export failures are
-      // diagnosable after the 3s window closes.
-      console.error('Export summary failed:', err);
-      toast.error(`Export failed: ${err.message || err}`);
-    }
-  }, [hasAssessment, currentAssessment, requirements, findings, artifacts, selectedQuarter]);
-
-  const handleAuditReport = useCallback(() => {
-    if (!hasAssessment) {
-      toast.error('Select an assessment first');
-      return;
-    }
-    requestAuditModal();
-    if (location.pathname !== '/dashboard') navigate('/dashboard');
-  }, [hasAssessment, requestAuditModal, navigate, location.pathname]);
-
-  const backupTooltip = (() => {
-    const d = getLastExportDate();
-    return d ? `Last backup: ${d.toLocaleString()}` : 'No backup yet — export your data to protect your work';
-  })();
+  const last = getLastExportDate();
+  const status = last ? `Backed up ${age.toLowerCase()}` : 'Not backed up yet';
 
   return (
-    <header className="app-toolbar" role="status" aria-live="polite">
-      <div className="app-toolbar-group">
-        <label className="app-toolbar-label" htmlFor="toolbar-assessment">Assessment</label>
-        <select
-          id="toolbar-assessment"
-          className="app-toolbar-select"
-          value={currentAssessmentId || ''}
-          onChange={handleAssessmentChange}
-          aria-label="Current assessment"
-        >
-          <option value="">Select an assessment…</option>
-          {assessments.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name || a.id}
-            </option>
-          ))}
-        </select>
-      </div>
+    <>
+      <span className={`app-toolbar-backup is-${level || 'neutral'}`} title={last ? last.toLocaleString() : undefined}>
+        {status}
+      </span>
+      <button
+        type="button"
+        className="btn-terminal app-toolbar-backup-button"
+        onClick={onBackupClick}
+        title={`Download a complete backup. ${status}.`}
+      >
+        <DatabaseBackup size={15} aria-hidden="true" />
+        <span className="app-toolbar-button-text">Back up now</span>
+      </button>
+    </>
+  );
+};
 
-      {/* Assessment year (issue #291) — shown ahead of the quarter selector */}
-      {currentAssessment?.year && (
-        <div className="app-toolbar-group">
-          <span className="app-toolbar-label">Year</span>
-          <span className="app-toolbar-value">{currentAssessment.year}</span>
-        </div>
-      )}
+/** The top bar: where you are, the controls this page responds to, and app-wide actions. */
+const Toolbar = ({ onBackupClick }) => {
+  const location = useLocation();
+  const { pathname } = location;
+  const place = findNavItem(location);
+  const hasAssessmentControls = ASSESSMENT_PAGES.includes(pathname);
 
-      <div className="app-toolbar-group">
-        <span className="app-toolbar-segmented" role="tablist" aria-label="Quarter selector">
-          {QUARTERS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              role="tab"
-              aria-selected={selectedQuarter === q}
-              className={`app-toolbar-segment${selectedQuarter === q ? ' is-active' : ''}`}
-              onClick={() => setSelectedQuarter(q)}
-            >
-              Q{q}
-            </button>
-          ))}
-        </span>
-      </div>
-
-      <div className="app-toolbar-spacer" />
-
-      <div className="app-toolbar-group">
-        <span
-          className={`app-toolbar-chip app-toolbar-chip-${backupLevel || 'neutral'}`}
-          title={backupTooltip}
-        >
-          Backup {backupAge}
-        </span>
-        {backupLevel !== 'success' && (
-          <button
-            type="button"
-            className="btn-terminal"
-            onClick={onBackupClick}
-            title="Export data now"
-          >
-            Back up now
-          </button>
+  return (
+    <header className={`app-toolbar${hasAssessmentControls ? ' has-context' : ''}`}>
+      <div className="app-toolbar-place">
+        {place && (
+          <>
+            <span className="app-toolbar-place-group">{place.group.title}</span>
+            <span className="app-toolbar-place-item">{place.item.label}</span>
+          </>
         )}
       </div>
 
-      <div className="app-toolbar-group">
-        <button
-          type="button"
-          className="btn-terminal"
-          onClick={handleExportSummary}
-          disabled={!hasAssessment}
-          title="Export executive summary PDF for current assessment"
-        >
-          Export summary
-        </button>
-        <button
-          type="button"
-          className="btn-terminal"
-          onClick={handleAuditReport}
-          disabled={!hasAssessment}
-          title="Open audit report for current assessment"
-        >
-          Audit report
-        </button>
-      </div>
+      {hasAssessmentControls && <AssessmentControls pathname={pathname} />}
 
-      <div className="app-toolbar-group">
-        <button
-          type="button"
-          className="app-toolbar-kbd-hint"
-          onClick={() => window.dispatchEvent(new CustomEvent('keyboard-show-help'))}
-          title="Show keyboard shortcuts (press ?)"
-          aria-label="Show keyboard shortcuts"
-        >
-          <kbd className="terminal-kbd">?</kbd>
-        </button>
+      <div className="app-toolbar-actions">
         <AutoSaveIndicator />
         <UndoRedoButtons />
+        <BackupStatus onBackupClick={onBackupClick} />
+        <button
+          type="button"
+          className="btn-icon app-toolbar-keyboard"
+          onClick={() => window.dispatchEvent(new CustomEvent('keyboard-show-help'))}
+          title="Keyboard shortcuts (press ?)"
+          aria-label="Show keyboard shortcuts"
+        >
+          <Keyboard size={17} aria-hidden="true" />
+        </button>
         <ThemeToggle />
       </div>
     </header>

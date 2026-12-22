@@ -55,7 +55,9 @@ export const SECTION_DISPOSITION = {
   // assessment id inside targetId, finding comments follow their finding
   // (see the comments block in filterExportByAssessments); control comments
   // ride whole with the control catalogue.
-  comments: 'cascade'
+  comments: 'cascade',
+  // Quarterly profiles belong to a company, not to an assessment.
+  quarterlyProfiles: 'keep-whole'
 };
 
 /**

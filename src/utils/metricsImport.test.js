@@ -66,6 +66,7 @@ const makeStores = ({ metrics = [], assessments = [], findings = [] } = {}) => (
   userStore: { getState: () => ({ users: [], setUsers: jest.fn() }) },
   inventoryStore: { getState: () => ({ systems: [], setSystems: jest.fn() }) },
   commentsStore: { getState: () => ({ comments: [], setComments: jest.fn() }) },
+  quarterlyProfileStore: { getState: () => ({ quarterlyProfiles: [], setQuarterlyProfiles: jest.fn() }) },
   orgProfileStore: { getState: () => ({ profile: null, cloudConsent: false, setProfileState: jest.fn() }) }
 });
 

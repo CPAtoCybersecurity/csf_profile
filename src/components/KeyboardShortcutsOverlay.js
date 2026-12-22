@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import useFocusTrap from '../hooks/useFocusTrap';
 import {
   PLATFORM_MAC,
   PLATFORM_WINDOWS,
@@ -83,65 +84,20 @@ const PLATFORM_OPTIONS = [
   { id: PLATFORM_MAC, label: 'Mac' },
 ];
 
-const KeyboardShortcutsOverlay = () => {
-  const [isOpen, setIsOpen] = useState(false);
+const ShortcutsPanel = ({ onClose }) => {
   const [platform, setPlatform] = useState(resolvePlatform);
-  const closeButtonRef = useRef(null);
-  const previouslyFocused = useRef(null);
+  const ref = useFocusTrap(onClose);
 
-  const choosePlatform = useCallback((next) => {
+  const choosePlatform = (next) => {
     setPlatform(next);
     storePlatform(next);
-  }, []);
-
-  const close = useCallback(() => {
-    setIsOpen(false);
-    // Restore focus to whatever held it before the overlay opened.
-    const prev = previouslyFocused.current;
-    if (prev && typeof prev.focus === 'function') {
-      prev.focus();
-    }
-  }, []);
-
-  // Listen for the hook-dispatched open event ('?' pressed outside an input).
-  useEffect(() => {
-    const handleShowHelp = () => {
-      setIsOpen((cur) => {
-        if (!cur) previouslyFocused.current = document.activeElement;
-        return true;
-      });
-    };
-    window.addEventListener('keyboard-show-help', handleShowHelp);
-    return () => window.removeEventListener('keyboard-show-help', handleShowHelp);
-  }, []);
-
-  // Handle Esc in the CAPTURE phase so we close the overlay before the global
-  // navigation hook (which listens in the bubble phase) also acts on Escape.
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const handleKeyDownCapture = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        close();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDownCapture, true);
-    return () => window.removeEventListener('keydown', handleKeyDownCapture, true);
-  }, [isOpen, close]);
-
-  // Move focus into the dialog when it opens.
-  useEffect(() => {
-    if (isOpen && closeButtonRef.current) {
-      closeButtonRef.current.focus();
-    }
-  }, [isOpen]);
-
-  if (!isOpen) return null;
+  };
 
   return (
-    <div className="kbd-overlay-backdrop" onClick={close} role="presentation">
+    <div className="kbd-overlay-backdrop" onClick={onClose} role="presentation">
       <div
+        ref={ref}
+        tabIndex={-1}
         className="kbd-overlay-panel"
         role="dialog"
         aria-modal="true"
@@ -165,9 +121,9 @@ const KeyboardShortcutsOverlay = () => {
           </div>
           <button
             type="button"
-            ref={closeButtonRef}
+            data-autofocus
             className="kbd-overlay-close"
-            onClick={close}
+            onClick={onClose}
             aria-label="Close keyboard shortcuts"
           >
             Esc
@@ -200,6 +156,19 @@ const KeyboardShortcutsOverlay = () => {
       </div>
     </div>
   );
+};
+
+const KeyboardShortcutsOverlay = () => {
+  const [isOpen, setIsOpen] = useState(false);
+  const close = useCallback(() => setIsOpen(false), []);
+
+  useEffect(() => {
+    const open = () => setIsOpen(true);
+    window.addEventListener('keyboard-show-help', open);
+    return () => window.removeEventListener('keyboard-show-help', open);
+  }, []);
+
+  return isOpen ? <ShortcutsPanel onClose={close} /> : null;
 };
 
 export default KeyboardShortcutsOverlay;

@@ -7,7 +7,8 @@
  * produces the URL, and the `?selected=` handler that consumes it.
  */
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import * as confirm from '../components/ui/confirm';
 import { MemoryRouter } from 'react-router-dom';
 import Assessments from './Assessments';
 import useAssessmentsStore from '../stores/assessmentsStore';
@@ -57,6 +58,9 @@ beforeEach(() => {
     currentAssessmentId: null
   });
 });
+
+// The page acts once the confirmation resolves.
+const settled = () => waitFor(() => expect(confirm.confirmAction).toHaveBeenCalled());
 
 describe('Assessments list — evaluation cards are links', () => {
   test('each evaluation renders an anchor addressing itself', () => {
@@ -112,13 +116,15 @@ describe('Assessments deep link — ?selected=<id>', () => {
     expect(useAssessmentsStore.getState().currentAssessmentId).toBeNull();
   });
 
-  test('the clone and delete buttons do not navigate to the evaluation', () => {
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  test('the clone and delete buttons do not navigate to the evaluation', async () => {
+    const confirmSpy = jest.spyOn(confirm, 'confirmAction').mockResolvedValue(false);
     const promptSpy = jest.spyOn(window, 'prompt').mockReturnValue(null);
     renderAt('/assessments');
 
     fireEvent.click(screen.getByTitle('Clone assessment'));
     fireEvent.click(screen.getByTitle('Delete assessment'));
+    await settled();
+    expect(confirmSpy).toHaveBeenCalled();
 
     expect(screen.getByText(/Control Evaluations/i)).toBeInTheDocument();
     expect(useAssessmentsStore.getState().currentAssessmentId).toBeNull();

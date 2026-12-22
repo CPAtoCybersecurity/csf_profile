@@ -313,7 +313,7 @@ const RecordPanel = ({ open, onClose, targetType, targetId, title }) => {
               <button
                 onClick={submit}
                 disabled={!draft.trim()}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-blue-600 rounded hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="btn-terminal"
               >
                 <Send size={13} />
                 Comment

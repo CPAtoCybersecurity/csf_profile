@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { sanitizeInput } from '../utils/sanitize';
+import { averageScores } from '../utils/scoringScale';
 
 /**
  * Evaluations Store
@@ -294,20 +295,9 @@ const useEvaluationsStore = create(
           evals = evals.filter(e => e.quarter === quarter);
         }
 
-        const scoredEvals = evals.filter(e => e.actualScore > 0 || e.targetScore > 0);
-
-        if (scoredEvals.length === 0) {
-          return { avgActual: 0, avgTarget: 0, count: 0 };
-        }
-
-        const sumActual = scoredEvals.reduce((sum, e) => sum + e.actualScore, 0);
-        const sumTarget = scoredEvals.reduce((sum, e) => sum + e.targetScore, 0);
-
-        return {
-          avgActual: Math.round((sumActual / scoredEvals.length) * 100) / 100,
-          avgTarget: Math.round((sumTarget / scoredEvals.length) * 100) / 100,
-          count: scoredEvals.length
-        };
+        const { actual, target, scored, total } = averageScores(evals);
+        const round = (value) => (value === null ? null : Math.round(value * 100) / 100);
+        return { avgActual: round(actual), avgTarget: round(target), count: scored, total };
       },
 
       // ============ Migration from Legacy Assessments ============

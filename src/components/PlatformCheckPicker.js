@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { ExternalLink, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import Dialog from './ui/Dialog';
 import {
   addendumRowDescriptor,
   getPlatformProcedures,
@@ -77,24 +77,14 @@ const PlatformCheckPicker = ({ itemId, observation, canAttach, onOperation, onCl
     onOperation(operation);
   };
 
-  const modal = (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" data-testid="platform-check-picker">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Platform checks for ${subcategoryId}`}
-        className="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col"
-      >
-        <div className="flex items-center justify-between p-4 border-b dark:border-gray-700">
-          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-            Platform checks for {subcategoryId}
-          </h3>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
-            <X size={16} />
-          </button>
-        </div>
-
-        <div className="overflow-auto p-4 space-y-6 text-sm">
+  return (
+    <Dialog
+      title={`Platform checks for ${subcategoryId}`}
+      size="lg"
+      onClose={onClose}
+      data-testid="platform-check-picker"
+    >
+        <div className="dialog-body" style={{ paddingBottom: 24 }}>
           {confirming?.type === 'adopt' && (() => {
             const entry = confirming.entry;
             const record = getPlatformRecord(entry.corpusId, entry.policyId);
@@ -122,10 +112,10 @@ const PlatformCheckPicker = ({ itemId, observation, canAttach, onOperation, onCl
                   </a>
                 )}
                 <div className="flex gap-2 pt-1">
-                  <button type="button" onClick={() => dispatch({ op: 'adopt', ref: entry })} className="px-2 py-1 rounded bg-amber-600 text-white text-xs hover:bg-amber-700">
+                  <button type="button" onClick={() => dispatch({ op: 'adopt', ref: entry })} className="btn-terminal btn-terminal-primary">
                     Adopt upstream update
                   </button>
-                  <button type="button" onClick={() => setConfirming(null)} className="px-2 py-1 rounded border dark:border-gray-600 text-xs text-gray-700 dark:text-gray-300">
+                  <button type="button" onClick={() => setConfirming(null)} className="btn-terminal">
                     Cancel
                   </button>
                 </div>
@@ -147,10 +137,10 @@ const PlatformCheckPicker = ({ itemId, observation, canAttach, onOperation, onCl
                 {String(confirming.entry.text).length > 160 ? '…' : ''}
               </p>
               <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => dispatch({ op: 'remove', ref: confirming.entry })} className="px-2 py-1 rounded bg-red-600 text-white text-xs hover:bg-red-700">
+                <button type="button" onClick={() => dispatch({ op: 'remove', ref: confirming.entry })} className="btn-terminal btn-danger">
                   Remove and discard edits
                 </button>
-                <button type="button" onClick={() => setConfirming(null)} className="px-2 py-1 rounded border dark:border-gray-600 text-xs text-gray-700 dark:text-gray-300">
+                <button type="button" onClick={() => setConfirming(null)} className="btn-terminal">
                   Cancel
                 </button>
               </div>
@@ -158,9 +148,9 @@ const PlatformCheckPicker = ({ itemId, observation, canAttach, onOperation, onCl
           )}
 
           <div>
-            <h4 className="font-medium text-gray-700 dark:text-gray-200 mb-2">
+            <h3 className="font-medium text-gray-700 mb-2">
               Attached ({attachedRows.length})
-            </h4>
+            </h3>
             {attachedRows.length === 0 ? (
               <p className="text-gray-500 dark:text-gray-400 text-xs">No platform checks attached.</p>
             ) : (
@@ -176,14 +166,14 @@ const PlatformCheckPicker = ({ itemId, observation, canAttach, onOperation, onCl
                       {row.fork && <span className="text-xs text-gray-500 dark:text-gray-400">customized</span>}
                       <span className="flex-1" />
                       {row.drifted && (
-                        <button type="button" onClick={() => setConfirming({ type: 'adopt', entry })} className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400 hover:underline" title="Adopt the upstream update for this check">
+                        <button type="button" onClick={() => setConfirming({ type: 'adopt', entry })} className="btn-terminal" title="Adopt the upstream update for this check">
                           <RefreshCw size={11} /> Adopt update
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => (row.fork ? setConfirming({ type: 'removeFork', entry }) : dispatch({ op: 'remove', ref: entry }))}
-                        className="flex items-center gap-1 text-xs text-red-600 dark:text-red-400 hover:underline"
+                        className="btn-terminal"
                         title="Remove this platform check"
                       >
                         <Trash2 size={11} /> Remove
@@ -196,7 +186,7 @@ const PlatformCheckPicker = ({ itemId, observation, canAttach, onOperation, onCl
           </div>
 
           <div>
-            <h4 className="font-medium text-gray-700 dark:text-gray-200 mb-2">Available</h4>
+            <h3 className="font-medium text-gray-700 mb-2">Available</h3>
             {!canAttach ? (
               <p className="text-gray-500 dark:text-gray-400 text-xs">
                 Platform checks extend the community procedure. Use "Insert
@@ -222,7 +212,7 @@ const PlatformCheckPicker = ({ itemId, observation, canAttach, onOperation, onCl
                       <li key={`${offer.corpusId}:${offer.policyId}`} className="flex items-center gap-2" data-testid="offer-row">
                         <span className="font-mono text-xs">{offer.policyId}</span>
                         <span className="flex-1" />
-                        <button type="button" onClick={() => dispatch({ op: 'add', offer })} className="flex items-center gap-1 text-xs text-blue-600 dark:text-blue-400 hover:underline" title="Attach this platform check">
+                        <button type="button" onClick={() => dispatch({ op: 'add', offer })} className="btn-terminal" title="Attach this platform check">
                           <Plus size={11} /> Attach
                         </button>
                       </li>
@@ -233,11 +223,8 @@ const PlatformCheckPicker = ({ itemId, observation, canAttach, onOperation, onCl
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
-
-  return createPortal(modal, document.body);
 };
 
 export default PlatformCheckPicker;

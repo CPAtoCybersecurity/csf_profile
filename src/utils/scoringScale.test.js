@@ -11,6 +11,8 @@ import {
   composeScore,
   decomposeScore,
   scoreBand,
+  isTooMuch,
+  tooMuchText,
   formatScore
 } from './scoringScale';
 
@@ -184,5 +186,29 @@ describe('CMMI_EXPECTATIONS (Reference-page policy/process table)', () => {
     expect(processByLevel[3]).toContain('Less than 10% exceptions');
     expect(processByLevel[4]).toContain('Less than 5% of process exceptions');
     expect(processByLevel[5]).toContain('Less than 1% of process exceptions');
+  });
+
+  describe('Too Much Security', () => {
+    it('starts above 8, so exactly 8 is still green', () => {
+      expect([7.75, 8, 8.1, 8.25, 9, 10].map((score) => scoreBand(score, 10)))
+        .toEqual(['yellow', 'green', 'tooMuch', 'tooMuch', 'tooMuch', 'tooMuch']);
+      expect(isTooMuch(8)).toBe(false);
+      expect(isTooMuch(8.1)).toBe(true);
+    });
+
+    it('does not exist on the 5-point scale', () => {
+      expect(scoreBand(5, 5)).toBe('green');
+      expect(isTooMuch(5, 5)).toBe(false);
+    });
+
+    it('ignores a missing score', () => {
+      expect([null, undefined, ''].some((score) => isTooMuch(score))).toBe(false);
+    });
+
+    it('says where a change went', () => {
+      expect(tooMuchText(6, 9)).toBe('now above 8');
+      expect(tooMuchText(9, 10)).toBe('still above 8');
+      expect(tooMuchText(9, 7)).toBe('back from above 8');
+    });
   });
 });

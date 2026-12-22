@@ -37,10 +37,10 @@ const CSFBadge = ({ functionName, size = 'sm' }) => {
 
   return (
     <span
-      className={`inline-flex items-center rounded-md font-medium ${sizeClasses[size]}`}
+      className={`csf-badge inline-flex items-center rounded-md font-medium ${sizeClasses[size]}`}
       style={{
-        backgroundColor: colors.bg,
-        color: colors.text
+        '--badge-bg': colors.bg,
+        '--badge-text': colors.text
       }}
       title={functionName}
     >
@@ -84,10 +84,10 @@ export const SubcategoryBadge = ({ subcategoryId, size = 'sm' }) => {
 
   return (
     <span
-      className={`inline-flex items-center rounded-md font-medium font-mono ${sizeClasses[size]}`}
+      className={`csf-badge inline-flex items-center rounded-md font-medium font-mono ${sizeClasses[size]}`}
       style={{
-        backgroundColor: colors.bg,
-        color: colors.text
+        '--badge-bg': colors.bg,
+        '--badge-text': colors.text
       }}
       title={subcategoryId}
     >

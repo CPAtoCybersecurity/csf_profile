@@ -3,6 +3,20 @@ import useUIStore from '../stores/uiStore';
 import useCSFStore from '../stores/csfStore';
 import { useFilters } from './useFilters';
 
+const isTextField = (element) =>
+  ['INPUT', 'TEXTAREA', 'SELECT'].includes(element?.tagName) || Boolean(element?.isContentEditable);
+
+// Controls that already do something with Enter, Space or the arrow keys.
+const isControl = (element) =>
+  Boolean(element?.closest?.('a[href], button, summary, [role="menu"], [role="dialog"]'));
+
+const isDialogOpen = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'));
+
+/**
+ * App-wide shortcuts. A key is taken from the browser only when a shortcut acts
+ * on it, so scrolling, native undo in text fields, and Enter or Space on a
+ * focused button keep working.
+ */
 export function useKeyboardNavigation() {
   const {
     currentItemId,
@@ -54,16 +68,8 @@ export function useKeyboardNavigation() {
 
   // Handle keyboard events
   const handleKeyDown = useCallback((event) => {
-    // Don't handle if we're in edit mode or typing in an input
     const activeElement = document.activeElement;
-    const isInputActive = activeElement?.tagName === 'INPUT' ||
-      activeElement?.tagName === 'TEXTAREA' ||
-      activeElement?.tagName === 'SELECT' ||
-      activeElement?.isContentEditable;
-
-    if (editMode && isInputActive) {
-      return;
-    }
+    if (isTextField(activeElement)) return;
 
     // event.key carries the SHIFTED character, so Shift+Z arrives as 'Z' (and
     // Caps Lock alone flips plain Z the same way). Compare case-insensitively
@@ -72,8 +78,8 @@ export function useKeyboardNavigation() {
 
     // Undo: Ctrl/Cmd + Z
     if ((event.ctrlKey || event.metaKey) && letter === 'z' && !event.shiftKey) {
-      event.preventDefault();
       if (canUndo()) {
+        event.preventDefault();
         undo();
       }
       return;
@@ -84,15 +90,51 @@ export function useKeyboardNavigation() {
       (letter === 'z' && event.shiftKey) ||
       letter === 'y'
     )) {
-      event.preventDefault();
       if (canRedo()) {
+        event.preventDefault();
         redo();
       }
       return;
     }
 
-    // Navigation keys (when not in input)
-    if (!isInputActive) {
+    if (event.altKey || isDialogOpen()) return;
+
+    const hasItems = filteredData.length > 0;
+
+    if (event.ctrlKey || event.metaKey) {
+      if (letter === 'a' && hasItems) {
+        event.preventDefault();
+        useUIStore.getState().selectAllItems(filteredData.map(item => item.ID));
+      }
+      return;
+    }
+
+    if (event.key === 'n') {
+      event.preventDefault();
+      // Pages listen for this to open their "new" form
+      window.dispatchEvent(new CustomEvent('keyboard-new-item'));
+      return;
+    }
+
+    if (event.key === '/') {
+      const searchInput = document.querySelector('input[placeholder*="Search"]') ||
+        document.querySelector('input[type="search"]');
+      if (searchInput) {
+        event.preventDefault();
+        searchInput.focus();
+        searchInput.select();
+      }
+      return;
+    }
+
+    if (event.key === '?') {
+      event.preventDefault();
+      window.dispatchEvent(new CustomEvent('keyboard-show-help'));
+      return;
+    }
+
+    // The rest move through the item list, so they need one.
+    if (hasItems && !isControl(activeElement)) {
       switch (event.key) {
         case 'ArrowDown':
         case 'j': // Vim-style navigation
@@ -134,7 +176,6 @@ export function useKeyboardNavigation() {
           break;
 
         case 'Escape':
-          event.preventDefault();
           if (editMode) {
             setEditMode(false);
           } else if (selectedItemIds.length > 0) {
@@ -148,38 +189,6 @@ export function useKeyboardNavigation() {
           event.preventDefault();
           if (currentItemId) {
             toggleItemSelection(currentItemId);
-          }
-          break;
-
-        case 'a': // Ctrl/Cmd + A to select all
-          if (event.ctrlKey || event.metaKey) {
-            event.preventDefault();
-            const allIds = filteredData.map(item => item.ID);
-            useUIStore.getState().selectAllItems(allIds);
-          }
-          break;
-
-        case 'n': // 'n' to create new item
-          event.preventDefault();
-          // Dispatch custom event for pages to handle new item creation
-          window.dispatchEvent(new CustomEvent('keyboard-new-item'));
-          break;
-
-        case '/': // '/' to focus search
-          event.preventDefault();
-          // Find and focus the search input
-          const searchInput = document.querySelector('input[placeholder*="Search"]') ||
-                            document.querySelector('input[type="search"]');
-          if (searchInput) {
-            searchInput.focus();
-            searchInput.select();
-          }
-          break;
-
-        case '?': // '?' to show keyboard shortcuts help
-          if (event.shiftKey) {
-            event.preventDefault();
-            window.dispatchEvent(new CustomEvent('keyboard-show-help'));
           }
           break;
 

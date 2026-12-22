@@ -1,9 +1,13 @@
 import React, { useState, useMemo } from 'react';
-import { Download, Trash2, History, Search, Filter } from 'lucide-react';
+import { Download, Trash2, History } from 'lucide-react';
 import useAuditLogStore from '../stores/auditLogStore';
 // Action labels/colors + timestamp formatting are shared with the per-record
 // History tab (RecordPanel) — one home in utils/auditActions.js.
 import { ACTION_META, ACTION_OPTIONS, formatAuditTimestamp as formatTimestamp } from '../utils/auditActions';
+import EmptyState from '../components/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
+import SearchInput from '../components/ui/SearchInput';
+import { confirmAction } from '../components/ui/confirm';
 
 const ActionBadge = ({ action }) => {
   const meta = ACTION_META[action] || { label: action, color: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200' };
@@ -21,7 +25,6 @@ const AuditLog = () => {
 
   const [actionFilter, setActionFilter] = useState('');
   const [entitySearch, setEntitySearch] = useState('');
-  const [confirmClear, setConfirmClear] = useState(false);
 
   const filtered = useMemo(() => {
     let result = entries;
@@ -33,135 +36,75 @@ const AuditLog = () => {
     return result;
   }, [entries, actionFilter, entitySearch]);
 
-  const handleClear = () => {
-    if (confirmClear) {
-      clearLog();
-      setConfirmClear(false);
-    } else {
-      setConfirmClear(true);
-    }
+  const handleClear = async () => {
+    const confirmed = await confirmAction({
+      title: 'Clear the history?',
+      message: `All ${entries.length} entries will be deleted. Backups do not include the history, so export it to CSV first if you need to keep it.`,
+      confirmLabel: 'Clear history'
+    });
+    if (confirmed) clearLog();
   };
 
-  const handleCancelClear = () => setConfirmClear(false);
+  const clearFilters = () => {
+    setActionFilter('');
+    setEntitySearch('');
+  };
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900 p-6 overflow-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <History size={22} className="text-gray-600 dark:text-gray-300" />
-          <div>
-            <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Audit Log</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Change history for assessment activities
-              {filtered.length !== entries.length
-                ? ` — showing ${filtered.length} of ${entries.length} entries`
-                : ` — ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`}
-            </p>
-          </div>
-        </div>
+    <div className="page">
+      <PageHeader
+        title="History"
+        description={`Changes to assessments, controls and profiles. ${
+          filtered.length !== entries.length
+            ? `Showing ${filtered.length} of ${entries.length} entries.`
+            : `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}.`
+        }`}
+      >
+        <button type="button" onClick={exportCSV} disabled={entries.length === 0} className="btn-terminal">
+          <Download size={14} />
+          Export CSV
+        </button>
+        <button type="button" onClick={handleClear} disabled={entries.length === 0} className="btn-terminal">
+          <Trash2 size={14} />
+          Clear history
+        </button>
+      </PageHeader>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={exportCSV}
-            disabled={entries.length === 0}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-          >
-            <Download size={14} />
-            Export CSV
-          </button>
-
-          {confirmClear ? (
-            <div className="flex items-center gap-1">
-              <span className="text-sm text-red-600 dark:text-red-400 font-medium">Confirm clear?</span>
-              <button
-                onClick={handleClear}
-                className="px-2.5 py-1.5 text-sm font-medium text-white bg-red-600 rounded hover:bg-red-700 transition-colors"
-              >
-                Yes, clear
-              </button>
-              <button
-                onClick={handleCancelClear}
-                className="px-2.5 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-500 rounded hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={handleClear}
-              disabled={entries.length === 0}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded hover:bg-red-50 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              <Trash2 size={14} />
-              Clear Log
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="flex items-center gap-3 mb-4">
-        <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
-          <Filter size={14} />
-          <span>Filter:</span>
-        </div>
-
+      <div className="list-toolbar">
+        <SearchInput value={entitySearch} onChange={setEntitySearch} placeholder="Search entity" />
         <select
           value={actionFilter}
           onChange={e => setActionFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="field"
+          aria-label="Action"
         >
           {ACTION_OPTIONS.map(opt => (
             <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
         </select>
-
-        <div className="relative">
-          <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search entity..."
-            value={entitySearch}
-            onChange={e => setEntitySearch(e.target.value)}
-            className="pl-8 pr-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500 w-56"
-          />
-        </div>
-
         {(actionFilter || entitySearch) && (
-          <button
-            onClick={() => { setActionFilter(''); setEntitySearch(''); }}
-            className="text-sm text-blue-600 dark:text-blue-400 hover:underline"
-          >
-            Clear filters
-          </button>
+          <button type="button" onClick={clearFilters} className="btn-terminal">Clear filters</button>
         )}
       </div>
 
       {/* Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden flex-1">
+      <div className="card" style={{ padding: 0 }}>
         {entries.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <History size={40} className="text-gray-300 dark:text-gray-600 mb-3" />
-            <p className="text-gray-500 dark:text-gray-400 font-medium">No audit entries yet</p>
-            <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">
-              Changes to assessments will appear here automatically.
-            </p>
-          </div>
+          <EmptyState
+            icon={History}
+            title="No history yet"
+            description="Changes to assessments and quarterly profiles are recorded here automatically."
+          />
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <Search size={40} className="text-gray-300 dark:text-gray-600 mb-3" />
-            <p className="text-gray-500 dark:text-gray-400 font-medium">No entries match your filters</p>
-            <button
-              onClick={() => { setActionFilter(''); setEntitySearch(''); }}
-              className="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-2"
-            >
-              Clear filters
-            </button>
-          </div>
+          <EmptyState
+            icon="search"
+            title="No entries match your filters"
+            onAction={clearFilters}
+            actionLabel="Clear filters"
+          />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="table-professional">
               <thead>
                 <tr className="border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-750">
                   <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 whitespace-nowrap">
