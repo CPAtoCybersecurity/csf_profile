@@ -1,0 +1,137 @@
+import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import QuarterlyProfile from './QuarterlyProfile';
+import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
+
+const store = () => useQuarterlyProfileStore.getState();
+const renderPage = (search = '') =>
+  render(
+    <MemoryRouter initialEntries={[`/quarterly${search}`]}>
+      <QuarterlyProfile />
+    </MemoryRouter>
+  );
+const rowFor = (id) =>
+  screen
+    .getAllByRole('row')
+    .find((row) => within(row).queryByRole('rowheader', { name: new RegExp(`^${id.replace('.', '\\.')}`) }));
+
+const seedTwoQuarters = () => {
+  const { id } = store().createProfile({ company: 'Alma Security', year: 2025, quarter: 4 });
+  store().updateEntry(id, '2025-Q4', 'PR.AT', { score: 4 });
+  store().updateEntry(id, '2025-Q4', 'PR.DS', { score: 8 });
+  store().addQuarter(id, { year: 2026, quarter: 1 });
+  store().updateEntry(id, '2026-Q1', 'PR.AT', { score: 6, commentary: 'Phishing drills now run monthly' });
+  store().updateEntry(id, '2026-Q1', 'PR.DS', { subcategoryId: 'PR.DS-11' });
+  store().updateEntry(id, '2026-Q1', 'PR.DS', { score: 3 });
+  store().setQuarterCommentary(id, '2026-Q1', 'New training platform rolled out');
+  return id;
+};
+
+beforeEach(() => {
+  window.localStorage.clear();
+  useQuarterlyProfileStore.setState({ quarterlyProfiles: [] });
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+test('creates a company and scores a category', () => {
+  renderPage();
+  fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'Alma Security' } });
+  fireEvent.change(screen.getByLabelText('Year'), { target: { value: '2026' } });
+  fireEvent.change(screen.getByLabelText('Quarter'), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Create profile' }));
+
+  expect(screen.getAllByLabelText(/ selected subcategory$/)).toHaveLength(22);
+  expect(screen.getByText('0 of 22 categories scored')).toBeInTheDocument();
+
+  const score = screen.getByLabelText('PR.AT-01 score');
+  expect(within(score).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    'Not scored', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'
+  ]);
+  fireEvent.change(score, { target: { value: '7' } });
+  fireEvent.change(screen.getByLabelText('PR.AT-01 commentary'), { target: { value: 'Better' } });
+
+  expect(screen.getByText('1 of 22 categories scored')).toBeInTheDocument();
+  expect(store().quarterlyProfiles[0].quarters[0].entries['PR.AT']).toEqual({
+    subcategoryId: 'PR.AT-01',
+    score: 7,
+    commentary: 'Better'
+  });
+});
+
+test('asks before a subcategory change discards a score', () => {
+  const { id } = store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
+  store().updateEntry(id, '2026-Q1', 'PR.DS', { score: 5 });
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  renderPage();
+
+  const select = screen.getByLabelText('PR.DS selected subcategory');
+  fireEvent.change(select, { target: { value: 'PR.DS-11' } });
+  expect(select).toHaveValue('PR.DS-01');
+
+  confirm.mockReturnValue(true);
+  fireEvent.change(select, { target: { value: 'PR.DS-11' } });
+  expect(screen.getByLabelText('PR.DS-11 score')).toHaveValue('');
+});
+
+test('changes an unused selection without asking', () => {
+  store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
+  const confirm = jest.spyOn(window, 'confirm');
+  renderPage();
+  fireEvent.change(screen.getByLabelText('PR.DS selected subcategory'), { target: { value: 'PR.DS-11' } });
+  expect(confirm).not.toHaveBeenCalled();
+  expect(screen.getByLabelText('PR.DS-11 score')).toBeInTheDocument();
+});
+
+test('adds the next quarter and shows last quarter beside it', () => {
+  const { id } = store().createProfile({ company: 'Alma Security', year: 2025, quarter: 4 });
+  store().updateEntry(id, '2025-Q4', 'PR.AT', { score: 4 });
+  renderPage();
+  fireEvent.click(screen.getByRole('button', { name: 'New quarter' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add quarter' }));
+
+  expect(screen.getByText('Overall score, Q1 2026')).toBeInTheDocument();
+  expect(within(rowFor('PR.AT')).getByText('was 4')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('PR.AT-01 score'), { target: { value: '6' } });
+  expect(within(rowFor('PR.AT')).getByText('improved')).toBeInTheDocument();
+});
+
+test('compares quarters with deltas, commentary and a flagged subcategory change', () => {
+  seedTwoQuarters();
+  renderPage('?view=compare');
+
+  expect(screen.getByText('New training platform rolled out')).toBeInTheDocument();
+  const training = within(rowFor('PR.AT'));
+  expect(training.getByText(/\+2/)).toBeInTheDocument();
+  expect(training.getByText('Phishing drills now run monthly')).toBeInTheDocument();
+
+  const data = within(rowFor('PR.DS'));
+  expect(data.getByText(/Not comparable/)).toBeInTheDocument();
+  expect(data.getByText(/changed from PR\.DS-01 to PR\.DS-11/)).toBeInTheDocument();
+  expect(within(rowFor('Overall')).getByText('1 of 22 comparable')).toBeInTheDocument();
+});
+
+test('picking periods out of order still compares earlier to later', () => {
+  const id = seedTwoQuarters();
+  store().addQuarter(id, { year: 2026, quarter: 2 });
+  renderPage('?view=compare');
+  expect(screen.getByLabelText('From')).toHaveValue('2026-Q1');
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '2025-Q4' } });
+  expect(screen.getByLabelText('From')).toHaveValue('2025-Q4');
+  expect(screen.getByLabelText('To')).toHaveValue('2026-Q1');
+});
+
+test('explains that one quarter cannot be compared', () => {
+  store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
+  renderPage('?view=compare');
+  expect(screen.getByText(/has one quarter so far/)).toBeInTheDocument();
+});
+
+test('the trend table lists every quarter and marks a subcategory change', () => {
+  seedTwoQuarters();
+  renderPage('?view=trend');
+  expect(screen.getByRole('columnheader', { name: 'Q4 2025' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Q1 2026' })).toBeInTheDocument();
+  expect(screen.getByText('Changed to PR.DS-11')).toBeInTheDocument();
+});

@@ -267,12 +267,25 @@ The Import CSV function allows you to:
 
 **Important Note:** Importing a CSV will overwrite all data currently in the database. Make sure to export your current data first if you want to preserve it. CSV files are particularly useful for creating charts and visualizations in Excel or other spreadsheet applications.
 
+### Quarterly Profile
+
+The Quarterly Profile page scores a company once a quarter against the 22 CSF 2.0 categories, with one selected subcategory in each.
+
+* **Assess**: Score each selected subcategory from 1 (lowest maturity) to 10 (highest) and note what improved or changed. A category you have not scored stays "Not scored" and is left out of the averages.
+* **Compare**: See any two quarters side by side, by category, by function, and overall, with the commentary recorded in between.
+* **Trend**: Follow the scores across every quarter.
+
+A new quarter keeps the previous quarter's subcategories, with blank scores and commentary. You can pick a different subcategory at any time. When a category's subcategory differs between two quarters, the comparison marks it "Not comparable" and leaves it out of the averages instead of showing a change.
+
+Quarterly profiles are kept in your browser and included in Complete Database backups (Settings).
+
 ## Navigation
 
 The application includes several key sections:
 
 * **Subcategories**: View and manage all CSF controls
 * **Dashboard**: Visualize assessment data and progress
+* **Quarterly Profile**: Score one subcategory per category each quarter and compare quarters
 * **Scoring**: Reference the scoring legend and methodology
 * **Artifacts**: Audit artifacts with links, to map to CSF subcategories for "test once - assure many" efficiencies
 * **User Management**: Manage users involved in the assessment

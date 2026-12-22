@@ -33,8 +33,12 @@ import { filterExportByAssessments } from './assessmentSelection';
  *   evaluations/controls/findings). Complete backups carry it wholesale;
  *   share exports OMIT it by default (author names + free discussion text —
  *   the users-directory pattern) and carry it only under include-private.
+ * Format 8: adds the quarterlyProfiles section (quarterly CSF profiles, one
+ *   record per company). Complete backups carry it wholesale; share exports
+ *   OMIT it by default (a named company next to its weakest controls) and
+ *   carry it only under include-private.
  */
-export const EXPORT_FORMAT_VERSION = 7;
+export const EXPORT_FORMAT_VERSION = 8;
 
 // zustand persist keys whose schema versions travel with the export so a
 // restore can detect version drift between the exporting and importing app.
@@ -50,7 +54,8 @@ export const PERSIST_KEYS = {
   artifacts: 'csf-artifacts-storage',
   users: 'csf-users-storage',
   systems: 'csf-inventory-storage',
-  comments: 'csf-comments-storage'
+  comments: 'csf-comments-storage',
+  quarterlyProfiles: 'csf-quarterly-profiles-storage'
 };
 
 /**
@@ -93,7 +98,8 @@ export const exportAllDataJSON = (stores) => {
     metricsStore,
     orgProfileStore,
     inventoryStore,
-    commentsStore
+    commentsStore,
+    quarterlyProfileStore
   } = stores;
 
   const orgProfileState = orgProfileStore?.getState?.();
@@ -124,6 +130,7 @@ export const exportAllDataJSON = (stores) => {
       metrics: metricsStore?.getState?.()?.metrics || [],
       systems: inventoryStore?.getState?.()?.systems || [],
       comments: commentsStore?.getState?.()?.comments || [],
+      quarterlyProfiles: quarterlyProfileStore?.getState?.()?.quarterlyProfiles || [],
       // Object section (not an array): the org profile rides COMPLETE
       // backups only; buildShareableExport strips it unconditionally.
       orgProfile: orgProfileState

@@ -43,6 +43,7 @@ import useFindingsStore from '../stores/findingsStore';
 import useMetricsStore from '../stores/metricsStore';
 import useOrgProfileStore from '../stores/orgProfileStore';
 import useInventoryStore from '../stores/inventoryStore';
+import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
 
 const stores = () => ({
   controlsStore: useControlsStore,
@@ -54,7 +55,8 @@ const stores = () => ({
   findingsStore: useFindingsStore,
   metricsStore: useMetricsStore,
   orgProfileStore: useOrgProfileStore,
-  inventoryStore: useInventoryStore
+  inventoryStore: useInventoryStore,
+  quarterlyProfileStore: useQuarterlyProfileStore
 });
 
 // ---------------------------------------------------------------------------
@@ -389,6 +391,12 @@ const seedThroughProducers = () => {
     evidenceLinks: [{ label: 'Access review ticket', url: 'https://tickets.example.test/AR-1' }],
     notes: 'registry appearance seed'
   });
+
+  const quarterly = useQuarterlyProfileStore.getState();
+  quarterly.setQuarterlyProfiles([]); // this seed runs once per describe block
+  const { id } = quarterly.createProfile({ company: 'Registry Co', year: 2026, quarter: 1 });
+  quarterly.updateEntry(id, '2026-Q1', 'GV.OC', { score: 4, commentary: 'registry appearance seed' });
+  quarterly.setQuarterCommentary(id, '2026-Q1', 'registry appearance seed');
 
   const validation = validateMetricsCatalog(parseMetricsCSV(METRICS_CSV));
   importMetricsCatalog(validation, stores(), { catalogSlug: 'registry-catalogue' });

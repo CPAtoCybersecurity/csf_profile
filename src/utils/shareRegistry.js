@@ -234,6 +234,27 @@ const USER = struct({
   seedSource: SHARE
 });
 
+// Quarterly CSF profile. The section rides only under include-private, so every
+// declared field is a plain SHARE there.
+const QUARTERLY_PROFILE = struct({
+  id: SHARE,
+  company: SHARE,
+  createdDate: SHARE,
+  lastModified: SHARE,
+  quarters: list(struct({
+    year: SHARE,
+    quarter: SHARE,
+    commentary: SHARE,
+    createdDate: SHARE,
+    lastModified: SHARE,
+    entries: map(struct({
+      subcategoryId: SHARE,
+      score: SHARE,
+      commentary: SHARE
+    }))
+  }))
+});
+
 // Per-record discussion comments (evaluations/controls/findings). Author
 // names + free discussion text — private by the same reasoning as the user
 // directory; the section rides only under the include-private opt-in.
@@ -515,6 +536,13 @@ export const SHARE_SECTIONS = {
   comments: {
     disposition: { default: OMIT, includePrivate: 'fold' },
     record: COMMENT
+  },
+  // Quarterly CSF profiles name a company next to its lowest maturity scores
+  // and free-text commentary: OMIT by default (deleted, never emptied), rides
+  // only under the include-private opt-in.
+  quarterlyProfiles: {
+    disposition: { default: OMIT, includePrivate: 'fold' },
+    record: QUARTERLY_PROFILE
   },
   // The org profile (crown jewels + tooling) is never share material —
   // unconditionally, opt-in or not.

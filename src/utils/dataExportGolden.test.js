@@ -27,6 +27,7 @@ import useFindingsStore from '../stores/findingsStore';
 import useMetricsStore from '../stores/metricsStore';
 import useOrgProfileStore from '../stores/orgProfileStore';
 import useInventoryStore from '../stores/inventoryStore';
+import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
 
 const CANARY_JEWEL = 'CustomerVault9000';
 const CANARY_ORG = 'Northwind Insurance';
@@ -457,6 +458,29 @@ const FIXTURE = {
       createdDate: '2026-01-01',
       lastModified: '2026-06-01'
     }
+  ],
+  // Quarterly profiles (format 8): absent from the default share, folded under
+  // include-private. Two entries are enough to pin the shape.
+  quarterlyProfiles: [
+    {
+      id: 'QP-1',
+      company: 'QuarterlyCanaryCo',
+      createdDate: '2026-01-01T00:00:00.000Z',
+      lastModified: '2026-04-01T00:00:00.000Z',
+      quarters: [
+        {
+          year: 2026,
+          quarter: 1,
+          commentary: 'golden quarter commentary',
+          createdDate: '2026-01-01T00:00:00.000Z',
+          lastModified: '2026-04-01T00:00:00.000Z',
+          entries: {
+            'GV.OC': { subcategoryId: 'GV.OC-03', score: 4, commentary: 'golden entry commentary' },
+            'GV.RM': { subcategoryId: 'GV.RM-02', score: null, commentary: '' }
+          }
+        }
+      ]
+    }
   ]
 };
 
@@ -470,7 +494,8 @@ const stores = () => ({
   findingsStore: useFindingsStore,
   metricsStore: useMetricsStore,
   orgProfileStore: useOrgProfileStore,
-  inventoryStore: useInventoryStore
+  inventoryStore: useInventoryStore,
+  quarterlyProfileStore: useQuarterlyProfileStore
 });
 
 const seedAll = () => {
@@ -483,6 +508,7 @@ const seedAll = () => {
   useFindingsStore.getState().setFindings(FIXTURE.findings);
   useMetricsStore.getState().setMetrics(FIXTURE.metrics);
   useInventoryStore.getState().setSystems(FIXTURE.systems);
+  useQuarterlyProfileStore.getState().setQuarterlyProfiles(FIXTURE.quarterlyProfiles);
   useOrgProfileStore.getState().saveProfile({
     orgName: CANARY_ORG,
     industry: 'Insurance',

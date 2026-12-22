@@ -1,0 +1,101 @@
+/* Quarterly CSF profile. Everything is scoped under .qp and drawn from the
+   tokens in index.css, so both themes and a later restyle carry through. */
+
+.qp { max-width: 1440px; margin: 0 auto; padding: 16px; color: var(--text-primary); }
+.qp-stack { display: grid; gap: 16px; }
+.qp-stack > * { min-width: 0; }
+.qp-panel { padding: 16px; }
+
+.qp-title { font-size: 20px; font-weight: 600; margin: 0; }
+.qp-heading { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.qp-intro { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); max-width: 72ch; }
+.qp-muted { color: var(--text-muted); font-size: 12px; }
+.qp-block { display: block; }
+.qp-callout { margin: 0; font-size: 13px; }
+
+.qp-header, .qp-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between; }
+.qp-group-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+
+.qp-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.qp-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-dark);
+  border-radius: var(--radius-sm);
+}
+.qp-input::placeholder { color: var(--text-faint); }
+textarea.qp-input { resize: vertical; line-height: 1.45; }
+
+.qp-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.qp-form .qp-input { min-width: 96px; }
+.qp-form-grow { flex: 1 1 240px; max-width: 360px; }
+.qp-form-note { flex-basis: 100%; margin: 0; }
+
+.qp-tabs { display: flex; gap: 4px; }
+.qp-tabs [aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.qp-summary { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; margin-bottom: 16px; }
+.qp-figure { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.qp-progress { min-width: 200px; font-size: 13px; }
+.qp-progress progress { display: block; width: 100%; height: 8px; margin-top: 6px; accent-color: var(--accent); }
+.qp-summary-note { flex: 1 1 280px; margin: 0; max-width: 60ch; }
+.qp-summary-note a { color: var(--accent); text-decoration: underline; }
+.qp-counts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; }
+.qp-counts dt { font-size: 12px; color: var(--text-muted); }
+.qp-counts dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* position: relative keeps the visually hidden text inside this scroll area. */
+.qp-table-wrap { position: relative; padding: 0; overflow-x: auto; }
+.qp .qp-table td, .qp .qp-table tbody th { font-family: var(--font-sans); font-size: 13px; vertical-align: top; }
+.qp .qp-table thead th { white-space: nowrap; }
+.qp .qp-table tbody th {
+  padding: 9px 12px;
+  font-weight: 400;
+  text-align: left;
+  color: var(--text-primary);
+  background: transparent;
+  border-bottom: 1px solid var(--border-color);
+}
+.qp .qp-table .qp-group th, .qp .qp-table .qp-group td { background: var(--bg-tertiary); font-weight: 600; }
+.qp .qp-table .qp-group .qp-muted { font-weight: 400; }
+.qp-group-figure { margin-left: 12px; font-weight: 400; color: var(--text-secondary); }
+.qp-table-scoring { min-width: 940px; }
+.qp-table-comparison { min-width: 860px; }
+
+.qp-id { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+.qp-name { display: block; color: var(--text-secondary); }
+.qp-description { display: block; margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.qp-table-scoring .qp-cell-category { width: 17%; }
+.qp-table-scoring .qp-cell-selection { width: 33%; max-width: 0; }
+.qp-table-scoring .qp-cell-score { width: 118px; }
+.qp-table-scoring .qp-cell-change { width: 150px; }
+.qp-table-comparison .qp-cell-category { width: 38%; }
+.qp-table-comparison .qp-cell-notes { width: 34%; }
+.qp-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.qp-note { margin: 0 0 6px; font-size: 13px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; max-width: 90ch; }
+.qp-note:last-child { margin-bottom: 0; }
+
+.qp-change { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+.qp-change-up { color: var(--terminal-green); }
+.qp-change-down { color: var(--terminal-red); }
+.qp-change-reselected, .qp-reselected { color: var(--terminal-cyan); }
+.qp-reselected { font-size: 12px; }
+
+/* Narrow screens: each scoring row becomes a stacked block with its own labels,
+   because sideways scrolling is a poor way to fill in a form. */
+@media (max-width: 767px) {
+  .qp { padding: 12px; }
+  .qp-table-scoring { min-width: 0; }
+  .qp-table-scoring thead { display: none; }
+  .qp-table-scoring :is(tbody, tr, th, td) { display: block; }
+  .qp .qp-table-scoring tbody :is(th, td) { width: auto; max-width: none; border-bottom: 0; padding: 6px 12px; }
+  .qp-table-scoring tr { padding: 6px 0; border-bottom: 1px solid var(--border-color); }
+  .qp-table-scoring .qp-group { padding: 0; }
+  .qp-table-scoring td::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 12px; color: var(--text-muted); }
+}

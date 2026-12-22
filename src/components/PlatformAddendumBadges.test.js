@@ -100,6 +100,7 @@ describe('PlatformAddendumBadges', () => {
       metricsStore: storeOf({ metrics: data.metrics, setMetrics: jest.fn() }),
       inventoryStore: storeOf({ systems: [], setSystems: jest.fn() }),
       commentsStore: storeOf({ comments: [], setComments: jest.fn() }),
+      quarterlyProfileStore: storeOf({ quarterlyProfiles: [], setQuarterlyProfiles: jest.fn() }),
       orgProfileStore: storeOf({ profile: null, cloudConsent: false, setProfileState: jest.fn() })
     };
     const parsed = JSON.parse(JSON.stringify(exportAllDataJSON(stores)));

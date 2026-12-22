@@ -37,6 +37,7 @@ const Findings = lazy(() => import('./pages/Findings'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 const Metrics = lazy(() => import('./pages/Metrics'));
 const Inventory = lazy(() => import('./pages/Inventory'));
+const QuarterlyProfile = lazy(() => import('./pages/QuarterlyProfile'));
 
 // Lightweight fallback shown while a route chunk loads or its store hydrates.
 const RouteFallback = () => (
@@ -133,6 +134,7 @@ const AppContent = () => {
               <Route path="/requirements" element={<Requirements />} />
               <Route path="/controls" element={<UserControls />} />
               <Route path="/assessments" element={<Assessments />} />
+              <Route path="/quarterly" element={<QuarterlyProfile />} />
               <Route path="/metrics" element={<Metrics />} />
               <Route path="/inventory" element={<Inventory />} />
               <Route path="/dashboard" element={<Dashboard />} />

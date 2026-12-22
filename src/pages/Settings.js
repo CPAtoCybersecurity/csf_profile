@@ -37,6 +37,7 @@ import useMetricsStore from '../stores/metricsStore';
 import useOrgProfileStore from '../stores/orgProfileStore';
 import useInventoryStore from '../stores/inventoryStore';
 import useCommentsStore from '../stores/commentsStore';
+import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
 import OrgProfileWizard from '../components/OrgProfileWizard';
 import AssessmentPicker from '../components/AssessmentPicker';
 
@@ -140,7 +141,8 @@ const Settings = () => {
     metricsStore: useMetricsStore,
     orgProfileStore: useOrgProfileStore,
     inventoryStore: useInventoryStore,
-    commentsStore: useCommentsStore
+    commentsStore: useCommentsStore,
+    quarterlyProfileStore: useQuarterlyProfileStore
   }), []);
 
   const handleCancelExportPicker = useCallback(() => setPendingExport(null), []);
@@ -168,7 +170,8 @@ const Settings = () => {
         const confirmed = window.confirm(
           'Include private pack data in this export?\n\n' +
           'The file will contain your organization\'s private assessment values and risk entries, ' +
-          'AND any procedure text tailored from your org profile (org name, crown-jewel references). ' +
+          'any procedure text tailored from your org profile (org name, crown-jewel references), ' +
+          'and your quarterly profiles (company names, scores and commentary). ' +
           'Your org profile itself stays excluded either way. ' +
           'Only do this for a copy you keep to yourself — never for a file you plan to share.'
         );
@@ -331,7 +334,8 @@ const Settings = () => {
         metricsStore: useMetricsStore,
         orgProfileStore: useOrgProfileStore,
         inventoryStore: useInventoryStore,
-        commentsStore: useCommentsStore
+        commentsStore: useCommentsStore,
+        quarterlyProfileStore: useQuarterlyProfileStore
       };
 
       const validation = validateDatabaseExport(parsed);

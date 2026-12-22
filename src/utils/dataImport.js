@@ -40,6 +40,7 @@ import { stampSeededDemoUsers } from '../stores/userStore';
 import { stampSeededDemoControls, normalizeControlFields } from '../stores/controlsStore';
 import { normalizeSystemFields } from '../stores/inventoryStore';
 import { normalizeCommentFields } from '../stores/commentsStore';
+import { normalizeQuarterlyProfiles } from './quarterlyProfile';
 
 // Sections a restore knows how to apply, with the store + bulk setter each uses.
 // Format-2 exports carry no metrics section — it is simply skipped (untouched),
@@ -57,7 +58,9 @@ const SECTIONS = [
   // Format 7. Absent in older files → skipped, so a pre-comments backup (or a
   // share export, which OMITS the section) leaves the receiver's comments
   // untouched rather than wiping them.
-  { key: 'comments', store: 'commentsStore', setter: 'setComments' }
+  { key: 'comments', store: 'commentsStore', setter: 'setComments' },
+  // Format 8. Absent in older files and default share exports → skipped.
+  { key: 'quarterlyProfiles', store: 'quarterlyProfileStore', setter: 'setQuarterlyProfiles' }
 ];
 
 /**
@@ -289,6 +292,12 @@ export const importCompleteDatabase = (parsed, stores, { backupFirst = true } = 
   // ones ride verbatim.
   if (Array.isArray(data.comments)) {
     data.comments = normalizeCommentFields({ comments: data.comments }).comments;
+  }
+
+  // Quarterly profiles (format 8): the page indexes every category of every
+  // quarter, so a hand-edited or truncated record is repaired before it lands.
+  if (Array.isArray(data.quarterlyProfiles)) {
+    data.quarterlyProfiles = normalizeQuarterlyProfiles(data.quarterlyProfiles);
   }
 
   // Resolve every write BEFORE applying any, so a missing setter can never

@@ -32,6 +32,7 @@ const makeStores = (data = SAMPLE) => {
     setMetrics: jest.fn(),
     setSystems: jest.fn(),
     setComments: jest.fn(),
+    setQuarterlyProfiles: jest.fn(),
     setProfileState: jest.fn()
   };
   const stores = {
@@ -45,6 +46,7 @@ const makeStores = (data = SAMPLE) => {
     metricsStore: { getState: () => ({ metrics: data.metrics, setMetrics: setters.setMetrics }) },
     inventoryStore: { getState: () => ({ systems: data.systems || [], setSystems: setters.setSystems }) },
     commentsStore: { getState: () => ({ comments: data.comments || [], setComments: setters.setComments }) },
+    quarterlyProfileStore: { getState: () => ({ quarterlyProfiles: [], setQuarterlyProfiles: setters.setQuarterlyProfiles }) },
     orgProfileStore: { getState: () => ({ profile: null, cloudConsent: false, setProfileState: setters.setProfileState }) }
   };
   return { stores, setters };
@@ -618,8 +620,8 @@ describe('PR-5: platform references on the restore path (format 5)', () => {
     ]
   });
 
-  test('the export format is 7 — comments section joins the envelope', () => {
-    expect(EXPORT_FORMAT_VERSION).toBe(7);
+  test('the export format is 8 — quarterlyProfiles section joins the envelope', () => {
+    expect(EXPORT_FORMAT_VERSION).toBe(8);
   });
 
   test('a format-5 backup carrying references restores them VERBATIM (never dropped, never crashes)', () => {
@@ -651,8 +653,8 @@ describe('PR-5: platform references on the restore path (format 5)', () => {
     expect(out).toContain(REF.contentHash);
   });
 
-  test('a file from a newer format (8) is still rejected with the newer-version message', () => {
-    const result = validateDatabaseExport({ formatVersion: 8, data: { users: [] } });
+  test('a file from a newer format (9) is still rejected with the newer-version message', () => {
+    const result = validateDatabaseExport({ formatVersion: 9, data: { users: [] } });
     expect(result.ok).toBe(false);
     expect(result.errors.join(' ')).toMatch(/newer version/i);
   });
