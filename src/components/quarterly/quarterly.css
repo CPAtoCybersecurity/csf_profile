@@ -205,7 +205,18 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 .ov-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 14px; font-size: 13px; font-weight: 500; color: var(--accent); text-decoration: none; }
 .ov-more:hover { text-decoration: underline; }
 
+@media (max-width: 1300px) {
+  .qp-table-comparison .qp-col-category { width: 24%; }
+  .qp-table-comparison .qp-col-figure { width: 104px; }
+  .qp-table-comparison .qp-col-change { width: 166px; }
+  .qp-table-comparison .too-much-flag { white-space: normal; }
+}
+
 @media (max-width: 1100px) {
+  .qp-table-comparison .qp-col-subcategory { width: 19%; }
+  .qp-table-comparison .qp-col-figure { width: 12%; }
+  .qp-table-comparison .qp-col-change { width: 19%; }
+  .qp-table-comparison .qp-change { white-space: normal; }
   .ov-grid-top, .ov-grid-bottom { grid-template-columns: minmax(0, 1fr); }
   .qp-assess-summary, .qp-compare-summary { grid-template-columns: auto minmax(0, 1fr); }
   .qp-summary-commentary { grid-column: 1 / -1; }
@@ -216,15 +227,19 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
   .qp-table .qp-wide { display: none; }
   .qp-has-note { display: block; }
   .qp-assess-summary, .qp-compare-summary, .qp-detail-grid { grid-template-columns: minmax(0, 1fr); }
-  .qp-table .qp-col-category { width: auto; }
-  .qp-table-scoring .qp-col-score { width: 96px; }
-  .qp-table-scoring .qp-col-change { width: 100px; }
+  /* These add up to 100% so the hidden columns, which an opened row still spans, get no width. */
+  .qp-table-scoring .qp-col-category { width: 43%; }
+  .qp-table-scoring .qp-col-score { width: 25%; }
+  .qp-table-scoring .qp-col-change { width: 32%; }
+  .qp-table-scoring:not(:has(.qp-col-change)) .qp-col-category { width: 75%; }
   .qp-cell-change .qp-muted { display: none; }
-  .qp-table-comparison .qp-col-figure { width: 70px; }
-  .qp-table-comparison .qp-col-change { width: 92px; }
+  .qp-table-comparison .qp-col-category { width: 34%; }
+  .qp-table-comparison .qp-col-figure { width: 17%; }
+  .qp-table-comparison .qp-col-change { width: 32%; }
   .qp-table tbody :is(td, th), .qp-table thead th { padding: 6px 8px; }
   .qp-table tbody .qp-detail > td { padding: 6px 12px 16px; }
-  .qp-table thead th, .qp-change { white-space: normal; overflow-wrap: anywhere; }
+  .qp-table .qp-change { font-size: 12px; }
+  .qp-table thead th, .qp-table .qp-change, .qp-toggle .qp-name { white-space: normal; overflow-wrap: anywhere; }
   .qp-table .qp-muted { white-space: normal; }
   .qp-table .too-much-flag { flex-wrap: wrap; gap: 0 4px; font-size: 11px; white-space: normal; }
   .qp-toggle { display: grid; grid-template-columns: 14px auto 1fr; gap: 0 6px; min-height: 36px; }
