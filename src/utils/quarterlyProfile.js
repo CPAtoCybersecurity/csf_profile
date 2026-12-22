@@ -15,6 +15,7 @@
  *    decline. It has its own status and keeps its real delta.
  */
 import CSF_CORE from '../data/csfCore.json';
+import { normalizeLinks } from './grcLinks';
 import { isTooMuch } from './scoringScale';
 
 export const MIN_SCORE = 1;
@@ -300,8 +301,8 @@ const normalizeQuarter = (raw) => {
 /**
  * Shape repair for the restore path, whose bulk setter bypasses every store
  * action. Junk records and duplicate ids or quarters are dropped, every quarter
- * comes out with exactly the 22 categories, and invalid scores become "not
- * scored". Idempotent.
+ * comes out with exactly the 22 categories, invalid scores become "not scored",
+ * and links with an unsafe URL are dropped. Idempotent.
  */
 export const normalizeQuarterlyProfiles = (profiles) => {
   if (!Array.isArray(profiles)) return [];
@@ -320,6 +321,7 @@ export const normalizeQuarterlyProfiles = (profiles) => {
         id: raw.id,
         company: asString(raw.company).trim() || 'Unnamed company',
         quarters: [...quarters.values()].sort(comparePeriods),
+        links: normalizeLinks(raw.links),
         createdDate: asString(raw.createdDate),
         lastModified: asString(raw.lastModified)
       }

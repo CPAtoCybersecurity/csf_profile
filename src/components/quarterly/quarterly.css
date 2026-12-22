@@ -75,10 +75,11 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 
 .qp-table-scoring, .qp-table-comparison { table-layout: fixed; width: 100%; }
 .qp-table-card .qp-table thead th { position: sticky; top: 0; z-index: 2; }
-.qp-table .qp-col-category { width: 30%; }
+.qp-table .qp-col-category { width: 28%; }
+.qp-table .qp-col-links { width: 118px; }
 .qp-table-scoring .qp-col-score { width: 158px; }
 .qp-table-scoring .qp-col-change { width: 196px; }
-.qp-table-comparison .qp-col-subcategory { width: 168px; }
+.qp-table-comparison .qp-col-subcategory { width: 190px; }
 .qp-table-comparison .qp-col-figure { width: 146px; }
 .qp-table-comparison .qp-col-change { width: 186px; }
 
@@ -106,7 +107,7 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 .qp-toggle .qp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qp-chevron { flex-shrink: 0; color: var(--text-muted); transition: transform 0.12s; }
 .qp-toggle[aria-expanded='true'] .qp-chevron { transform: rotate(90deg); }
-.qp-has-note { display: none; flex-shrink: 0; color: var(--text-muted); }
+.qp-row-marks { display: none; align-items: center; gap: 8px; color: var(--text-muted); }
 
 .qp-score { height: 28px; padding: 2px 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .qp-score.is-empty { font-weight: 400; color: var(--text-muted); }
@@ -149,6 +150,53 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 .qp-reselected { font-size: 12px; margin-left: 6px; }
 .qp-change-too-much { color: var(--score-too-much); }
 .qp-wide .qp-reselected { margin-left: 0; }
+
+/* --- Links to another GRC tool --- */
+
+.qp-link-counts { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.qp-link-counts > span:not(.sr-only) { display: inline-flex; align-items: center; gap: 2px; }
+.qp-links-preview { cursor: pointer; }
+.qp-table-comparison .qp-link-counts { margin-left: 6px; }
+
+.qp-detail-wide { grid-column: 1 / -1; }
+.qp-links { display: grid; gap: 2px; margin: 0 0 8px; padding: 0; list-style: none; }
+.qp-link { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 8px; align-items: start; min-height: 30px; padding: 4px 0; border-top: 1px solid var(--border-color); }
+.qp-link-type { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.qp-link-type svg { flex-shrink: 0; color: var(--text-muted); }
+.qp-link-body { overflow-wrap: anywhere; }
+.qp-link-body a { color: var(--accent); font-weight: 500; text-decoration: underline; }
+.qp-link-body a svg { display: inline; margin-left: 4px; vertical-align: -1px; }
+.qp-link-note { display: block; font-size: 12px; color: var(--text-secondary); white-space: pre-line; }
+.qp-link-actions { display: inline-flex; gap: 2px; }
+.qp-link-group + .qp-link-group { margin-top: 10px; }
+.qp-link-form {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 10px 12px;
+  max-width: 720px;
+  margin: 4px 0 8px;
+  padding: 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+.qp-link-form-wide, .qp-link-form-actions { grid-column: 1 / -1; }
+.qp-link-form-actions { display: flex; gap: 8px; }
+.qp-error { margin: 4px 0 0; font-size: 12px; color: var(--terminal-red); }
+.qp-input[aria-invalid='true'] { border-color: var(--terminal-red); }
+
+.qp-import-source { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.qp-import-source .qp-label { margin: 0; }
+.qp-import-input { font-family: var(--font-mono, monospace); font-size: 12px; white-space: pre; overflow-x: auto; }
+.qp-import-table { position: relative; max-height: 300px; overflow: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.qp-import-table table { width: 100%; }
+.qp-import-table thead th { position: sticky; top: 0; z-index: 1; white-space: nowrap; }
+.qp-import-table :is(th, td) { padding: 6px 10px; font-size: 12px; vertical-align: top; }
+.qp-import-text { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qp-result { font-weight: 600; }
+.qp-result.is-ready { color: var(--terminal-green); }
+.qp-result.is-rejected { color: var(--terminal-red); }
+.qp-result-reason { display: block; min-width: 170px; color: var(--text-muted); }
 
 /* --- Overview --- */
 
@@ -213,10 +261,15 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 }
 
 @media (max-width: 1100px) {
+  .qp-table .qp-col-links { width: 13%; }
+  .qp-table-scoring .qp-col-category { width: 24%; }
+  .qp-table-scoring .qp-col-score { width: 14%; }
+  .qp-table-scoring .qp-col-change { width: 18%; }
+  .qp-cell-change .qp-muted { display: none; }
   .qp-table-comparison .qp-col-subcategory { width: 19%; }
   .qp-table-comparison .qp-col-figure { width: 12%; }
   .qp-table-comparison .qp-col-change { width: 19%; }
-  .qp-table-comparison .qp-change { white-space: normal; }
+  .qp-table :is(.qp-change, .too-much-flag) { white-space: normal; }
   .ov-grid-top, .ov-grid-bottom { grid-template-columns: minmax(0, 1fr); }
   .qp-assess-summary, .qp-compare-summary { grid-template-columns: auto minmax(0, 1fr); }
   .qp-summary-commentary { grid-column: 1 / -1; }
@@ -225,14 +278,13 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 /* Phones: the subcategory and commentary columns move into the row that opens. */
 @media (max-width: 767px) {
   .qp-table .qp-wide { display: none; }
-  .qp-has-note { display: block; }
+  .qp-row-marks { display: flex; }
   .qp-assess-summary, .qp-compare-summary, .qp-detail-grid { grid-template-columns: minmax(0, 1fr); }
   /* These add up to 100% so the hidden columns, which an opened row still spans, get no width. */
   .qp-table-scoring .qp-col-category { width: 43%; }
   .qp-table-scoring .qp-col-score { width: 25%; }
   .qp-table-scoring .qp-col-change { width: 32%; }
   .qp-table-scoring:not(:has(.qp-col-change)) .qp-col-category { width: 75%; }
-  .qp-cell-change .qp-muted { display: none; }
   .qp-table-comparison .qp-col-category { width: 34%; }
   .qp-table-comparison .qp-col-figure { width: 17%; }
   .qp-table-comparison .qp-col-change { width: 32%; }

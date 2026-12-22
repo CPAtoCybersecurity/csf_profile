@@ -1,8 +1,12 @@
 import React from 'react';
 import { ChevronRight, MessageSquareText } from 'lucide-react';
+import LinkCounts from './LinkCounts';
 
-/** A category's row header, which opens the detail row below it. */
-const CategoryToggle = ({ category, isOpen, detailId, hasCommentary, onToggle }) => (
+/**
+ * A category's row header, which opens the detail row below it. On a phone it
+ * also carries what the hidden columns would show.
+ */
+const CategoryToggle = ({ category, isOpen, detailId, hasCommentary, links, onToggle }) => (
   <button
     type="button"
     className="qp-toggle"
@@ -13,7 +17,10 @@ const CategoryToggle = ({ category, isOpen, detailId, hasCommentary, onToggle })
     <ChevronRight size={14} className="qp-chevron" aria-hidden="true" />
     <span className="qp-id">{category.id}</span>{' '}
     <span className="qp-name">{category.name}</span>
-    {hasCommentary && <MessageSquareText size={13} className="qp-has-note" aria-hidden="true" />}
+    <span className="qp-row-marks">
+      {hasCommentary && <MessageSquareText size={13} aria-hidden="true" />}
+      <LinkCounts links={links} />
+    </span>
   </button>
 );
 

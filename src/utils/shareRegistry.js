@@ -252,6 +252,16 @@ const QUARTERLY_PROFILE = struct({
       score: SHARE,
       commentary: SHARE
     }))
+  })),
+  // Internal hosts and paths of another GRC tool. The whole section is already
+  // left out by default; this holds even if that ever changes.
+  links: list(struct({
+    id: SHARE,
+    subcategoryId: SHARE,
+    type: SHARE,
+    title: { default: EMPTY_STRING, includePrivate: SHARE },
+    url: { default: EMPTY_STRING, includePrivate: SHARE },
+    note: { default: EMPTY_STRING, includePrivate: SHARE }
   }))
 });
 

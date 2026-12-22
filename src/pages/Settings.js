@@ -182,7 +182,7 @@ const Settings = () => {
           message:
             'The file will contain your organization\'s private assessment values and risk entries, ' +
             'any procedure text tailored from your org profile (org name, crown-jewel references), ' +
-            'and your quarterly profiles (company names, scores and commentary).\n\n' +
+            'and your quarterly profiles (company names, scores, commentary and links).\n\n' +
             'Your org profile itself stays excluded either way. ' +
             'Only do this for a copy you keep to yourself, never for a file you plan to share.',
           confirmLabel: 'Include and export'
@@ -372,6 +372,9 @@ const Settings = () => {
 
       const result = importCompleteDatabase(parsed, DATABASE_STORES);
       toast.success(`Database restored (${result.applied.length} sections). Backup of prior data downloaded.`);
+      if (result.droppedLinks > 0) {
+        toast.error(`${result.droppedLinks} ${result.droppedLinks === 1 ? 'link was' : 'links were'} left out: unsafe URL, unknown subcategory, or repeated.`);
+      }
     } catch (err) {
       console.error('Database restore error:', err);
       toast.error(err.message || 'Restore failed. Please verify the file and try again.');
@@ -618,7 +621,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                 </p>
               </div>
               <p className="settings-section-desc mt-4">
-                <strong>What a backup includes:</strong> quarterly profiles with their commentary,
+                <strong>What a backup includes:</strong> quarterly profiles with their commentary and links,
                 assessments ({assessments.length}), controls ({controls.length}), requirements ({requirements.length}),
                 frameworks, findings, artifacts, users, systems, metrics, comments and your organization profile.
               </p>

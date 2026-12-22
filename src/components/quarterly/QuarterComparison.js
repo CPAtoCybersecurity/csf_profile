@@ -6,10 +6,13 @@ import {
   periodKey,
   periodLabel
 } from '../../utils/quarterlyProfile';
+import { linksFor } from '../../utils/grcLinks';
 import { formatScore } from '../../utils/scoringScale';
 import FilterGroup from '../ui/FilterGroup';
 import CategoryToggle, { useOpenRows } from './CategoryToggle';
+import LinkCounts from './LinkCounts';
 import ScoreChange from './ScoreChange';
+import { LinkList } from './SubcategoryLinks';
 import TooMuchFlag from '../TooMuchFlag';
 
 const ALL = 'all';
@@ -48,10 +51,11 @@ const RollUpRow = ({ name, result }) => (
   </tr>
 );
 
-const ComparisonRow = ({ row, isOpen, onToggle }) => {
+const ComparisonRow = ({ profile, row, isOpen, onToggle }) => {
   const { category, from, to, notes } = row;
   const detailId = `qp-compare-${category.id.replace('.', '-')}`;
   const reselected = row.status === CHANGE.RESELECTED;
+  const links = linksFor(profile, to.subcategoryId);
 
   return (
     <>
@@ -62,6 +66,7 @@ const ComparisonRow = ({ row, isOpen, onToggle }) => {
             isOpen={isOpen}
             detailId={detailId}
             hasCommentary={notes.length > 0}
+            links={links}
             onToggle={onToggle}
           />
         </th>
@@ -70,7 +75,8 @@ const ComparisonRow = ({ row, isOpen, onToggle }) => {
             <span className="qp-reselected">{from.subcategoryId} to {to.subcategoryId}</span>
           ) : (
             to.subcategoryId
-          )}
+          )}{' '}
+          <LinkCounts links={links} />
         </td>
         <FigureCell value={from.score} empty="Not scored" />
         <FigureCell value={to.score} empty="Not scored" />
@@ -93,6 +99,14 @@ const ComparisonRow = ({ row, isOpen, onToggle }) => {
               <div>
                 <h3 className="qp-label">Commentary</h3>
                 <Notes notes={notes} currentSubcategoryId={to.subcategoryId} />
+              </div>
+              <div className="qp-detail-wide">
+                <h3 className="qp-label">Links</h3>
+                <LinkList
+                  profile={profile}
+                  category={category}
+                  subcategoryIds={reselected ? [from.subcategoryId, to.subcategoryId] : [to.subcategoryId]}
+                />
               </div>
             </div>
           </td>
@@ -216,6 +230,7 @@ const QuarterComparison = ({ profile, from, to, onPeriodsChange }) => {
                 {shown.map((row) => (
                   <ComparisonRow
                     key={row.category.id}
+                    profile={profile}
                     row={row}
                     isOpen={rows.isOpen(row.category.id)}
                     onToggle={() => rows.toggle(row.category.id)}

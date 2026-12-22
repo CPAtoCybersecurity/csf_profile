@@ -216,7 +216,8 @@ describe('normalizeQuarterlyProfiles', () => {
     company: 'Alma Security',
     createdDate: 'x',
     lastModified: 'y',
-    quarters: [makeQuarter(2026, 1, { 'GV.OC': { score: 4, commentary: 'note' } })]
+    quarters: [makeQuarter(2026, 1, { 'GV.OC': { score: 4, commentary: 'note' } })],
+    links: [{ id: 'l1', subcategoryId: 'GV.OC-03', type: 'control', title: 'Register', url: 'https://grc.example.com/1', note: '' }]
   };
 
   test('leaves a well-formed record unchanged', () => {

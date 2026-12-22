@@ -37,8 +37,11 @@ import { filterExportByAssessments } from './assessmentSelection';
  *   record per company). Complete backups carry it wholesale; share exports
  *   OMIT it by default (a named company next to its weakest controls) and
  *   carry it only under include-private.
+ * Format 9: adds `links` to each quarterly profile (links to controls,
+ *   documents and tests in another GRC tool). A format 8 build would restore
+ *   the profiles and silently lose the links, so it must refuse the file.
  */
-export const EXPORT_FORMAT_VERSION = 8;
+export const EXPORT_FORMAT_VERSION = 9;
 
 // zustand persist keys whose schema versions travel with the export so a
 // restore can detect version drift between the exporting and importing app.
