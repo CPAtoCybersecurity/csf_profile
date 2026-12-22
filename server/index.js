@@ -5,6 +5,7 @@ import helmet from "helmet";
 import bodyParser from "body-parser";
 
 import aiRoutes from "./routes/ai.js";
+import notionRoutes from "./routes/notion.js";
 import { apiLimiter } from "./utils/rateLimiter.js";
 
 const app = express();
@@ -68,6 +69,7 @@ app.use("/api", apiLimiter);
 
 // Routes
 app.use("/api/ai", aiRoutes);
+app.use("/api/notion", notionRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);

@@ -53,5 +53,16 @@ export const aiLimiter = rateLimit({
   legacyHeaders: false
 });
 
+// Dedicated limiter for the Notion import. One sync is about three requests.
+export const notionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 30, // limit each IP to 30 requests per windowMs
+  message: {
+    error: 'Too many Notion requests. Please try again in a few minutes.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Export default for backwards compatibility
 export default apiLimiter;

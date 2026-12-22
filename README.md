@@ -174,7 +174,7 @@ Security note: Passing `--password` on the command line may save it in your shel
 
 ### Environment Variables Configuration (Optional)
 
-The application uses an optional `.env` file for backend configuration. The only credential the app uses is the Claude AI Assistant key (server-side). Copy `.env.example` to `.env` to get started:
+The application uses an optional `.env` file for backend configuration. It holds two optional credentials, both used only by the backend: a Claude API key and a Notion token. Copy `.env.example` to `.env` to get started:
 
 ```bash
 cp .env.example .env
@@ -188,6 +188,27 @@ The AI Assistant's Claude integration is configured **on the backend only** — 
 - `CLAUDE_MODEL` - Optional model override (defaults to `claude-sonnet-4-20250514`)
 
 Set these in the backend environment (or `.env`) and restart the server. The frontend shows a "Ready" badge when the key is configured (via `GET /api/ai/status`, which returns a boolean only). Without a key, Claude requests return a mock response so local development still works.
+
+#### Notion import (server-side token)
+
+The **Notion Import** page (Admin menu) reads a Notion database of CSF subcategories into your controls. It works with this repo's [Notion template](GET_THE_NOTION_TEMPLATE/) or any database that has a subcategory ID such as `GV.OC-01` in each row. It never writes to Notion.
+
+1. In the [Notion developer portal](https://app.notion.com/developers/connections), create an **internal connection**. You need to be a workspace owner. Give it only the **Read content** capability, plus user information with email addresses if your owners are Notion people.
+2. Copy its API token into `NOTION_TOKEN` in `.env`, and set `REACT_APP_API_URL='http://localhost:4000'`.
+3. In Notion, open the original database (not a linked view), then **•••** → **Add connections** → your connection.
+4. Start the backend with `npm --prefix server install` and `node server/index.js`, and the app with `npm start`.
+5. Open **Notion Import**, choose the database, check the property mapping, and select **Preview changes**. Nothing is saved until you apply.
+
+What to expect:
+
+- **Imported:** control name, status, owner, stakeholders, implementation description, tests, frameworks and in-scope. Scores, quarterly results, remediation, artifacts and relation properties are not.
+- **Syncing again** updates the same controls. If you edited a value in the app, your edit stays unless you tick the Notion value.
+- **Rows that can't be matched** (no ID, an ID outside CSF 2.0, or the same ID twice) are listed and skipped.
+- **Limits:** 2,000 rows per database, and 25 people or mentions per property.
+- The backend answers Notion requests only from the computer it runs on. See `NOTION_ALLOW_REMOTE` in `.env.example`.
+- The desktop app and static hosting have no backend, so the import doesn't work there.
+
+To try it without a Notion account, run `npm --prefix server run mock:notion`, then start the backend with `NOTION_API_BASE_URL=http://localhost:4010 NOTION_TOKEN=mock-token`.
 
 **Recommended: Using a `.env` file (All platforms)**
 

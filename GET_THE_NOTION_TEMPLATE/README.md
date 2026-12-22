@@ -36,6 +36,10 @@ All boxes ticked → clear the Alma Security reference data and start scoring. A
 
 If anything looks off after import (empty relation cells, missing rollups), follow the manual rebuild instructions further down this README — those steps work against the loose CSVs in this folder.
 
+## Bring your database into the app
+
+The app can read your `subcategories` database directly and sync it again later. See [Notion import](../README.md#notion-import-server-side-token) in the main README. It brings in owners, stakeholders, test procedures, NIST 800-53 references and scope. Scores and quarterly results stay in Notion.
+
 ## What's in this folder
 
 <!-- BEGIN GENERATED: bundle-tree -->
