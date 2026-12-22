@@ -35,6 +35,7 @@
 ## Evidence Requests
 
 - [ ] ServiceNow supplier inventory export
+- [ ] [Q1 2026 supplier criticality register extract](../../5_Artifacts/Inventories/INV-supplier-criticality-register-q1-2026.md)
 - [ ] Third Party Risk Management Policy
 - [ ] Supplier criticality rating matrix
 - [ ] Quarterly review meeting minutes
@@ -45,6 +46,7 @@
 ## Related Artifacts
 
 - [Third Party Risk Management Policy](../../5_Artifacts/Policies/POL-third-party-risk.md)
+- [Supplier Criticality Register — Q1 2026](../../5_Artifacts/Inventories/INV-supplier-criticality-register-q1-2026.md)
 
 ---
 

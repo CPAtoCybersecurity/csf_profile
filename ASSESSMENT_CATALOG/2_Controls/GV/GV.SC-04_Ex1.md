@@ -14,3 +14,4 @@ Alma Security defines supplier criticality based on three factors: data sensitiv
 ## Artifacts
 
 - [Third Party Risk Management Policy](../../5_Artifacts/Policies/POL-third-party-risk.md)
+- [Supplier Criticality Register — Q1 2026](../../5_Artifacts/Inventories/INV-supplier-criticality-register-q1-2026.md)
