@@ -566,7 +566,7 @@ const useArtifactStore = create(
     }),
     {
       name: 'csf-artifacts-storage',
-      version: 9,
+      version: 10,
       migrate: (persistedState, version) => migrateArtifactsState(persistedState, version),
       partialize: (state) => ({
         artifacts: state.artifacts
