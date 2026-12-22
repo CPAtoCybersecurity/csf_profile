@@ -88,6 +88,19 @@ const useFrameworksStore = create(
         return newFramework.id;
       },
 
+      // Add an entry for each id that has none. Returns how many were added.
+      addMissingFrameworks: (frameworkIds, description = 'Created from imported requirements') => {
+        const missing = [...new Set(frameworkIds)].filter(id => !get().getFramework(id));
+        missing.forEach(id => get().addFramework({
+          id,
+          name: id.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+          shortName: id.split('-')[0].toUpperCase().slice(0, 6),
+          description,
+          color: `#${Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0')}`
+        }));
+        return missing.length;
+      },
+
       // Update framework
       updateFramework: (frameworkId, updates) => {
         set((state) => ({
@@ -127,7 +140,7 @@ const useFrameworksStore = create(
         }));
       },
 
-      // Delete framework (only if custom and no requirements linked)
+      // Delete the framework entry. Its requirements live in requirementsStore.
       deleteFramework: (frameworkId) => {
         const framework = get().getFramework(frameworkId);
         if (framework?.isDefault) {

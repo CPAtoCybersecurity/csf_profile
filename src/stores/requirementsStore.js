@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import Papa from 'papaparse';
 import { escapeCSVValue } from '../utils/sanitize';
+import useFrameworksStore from './frameworksStore';
 
 export const CSF_FRAMEWORK_ID = 'nist-csf-2.0';
 
@@ -23,6 +24,20 @@ export const normalizeFrameworkId = (framework) => {
 // canonical id and legacy display-name values from older persisted data.
 export const isCsfRequirement = (requirement) =>
   normalizeFrameworkId(requirement?.frameworkId) === CSF_FRAMEWORK_ID;
+
+// Rows the user imported, as opposed to the shipped catalog. A row without a
+// framework counts as catalog because that is how the catalog load reads it.
+const isImportedRequirement = (requirement) =>
+  Boolean(requirement?.frameworkId) && !isCsfRequirement(requirement);
+
+const requirementKey = ({ frameworkId, id }) => JSON.stringify([frameworkId, id]);
+
+// Settings lists frameworks, not requirements, so rows whose framework has no
+// entry could never be deleted.
+const registerFrameworksOf = (requirements) =>
+  useFrameworksStore.getState().addMissingFrameworks(
+    requirements.filter(isImportedRequirement).map(r => r.frameworkId)
+  );
 
 const useRequirementsStore = create(
   persist(
@@ -204,6 +219,13 @@ const useRequirementsStore = create(
         }));
       },
 
+      // Delete every requirement of a framework
+      deleteRequirementsByFramework: (frameworkId) => {
+        set((state) => ({
+          requirements: state.requirements.filter(r => r.frameworkId !== frameworkId)
+        }));
+      },
+
       // Count requirements by framework
       getRequirementCount: (frameworkId) => {
         return get().requirements.filter(r => r.frameworkId === frameworkId).length;
@@ -239,13 +261,18 @@ const useRequirementsStore = create(
                 };
               });
 
-              // Remove existing requirements for this framework and add new ones
+              // Replace this framework. The file can also hold rows for other
+              // frameworks, so replace those row by row instead of duplicating them.
+              const incoming = new Set(newRequirements.map(requirementKey));
               set((state) => ({
                 requirements: [
-                  ...state.requirements.filter(r => r.frameworkId !== frameworkId),
+                  ...state.requirements.filter(r =>
+                    r.frameworkId !== frameworkId && !incoming.has(requirementKey(r))
+                  ),
                   ...newRequirements
                 ]
               }));
+              registerFrameworksOf(newRequirements);
 
               resolve(newRequirements.length);
             },
@@ -273,9 +300,13 @@ const useRequirementsStore = create(
               header: true,
               skipEmptyLines: true,
               complete: (results) => {
-                // This runs on every page load, so carry over the scope the user set.
-                const savedScope = new Map(get().requirements.map(r => [r.id, r.inScope]));
-                const requirements = results.data.map(row => {
+                // This runs on every page load and refreshes only the shipped catalog:
+                // carry over its scope, and keep the frameworks the user imported.
+                const imported = get().requirements.filter(isImportedRequirement);
+                const savedScope = new Map(
+                  get().requirements.filter(r => !isImportedRequirement(r)).map(r => [r.id, r.inScope])
+                );
+                const catalog = results.data.map(row => {
                   // Extract category ID from category string if present
                   const categoryIdMatch = row['Category Name'] && row['Category Name'].match(/\(([^)]+)\)/);
                   const categoryId = categoryIdMatch ? categoryIdMatch[1] : '';
@@ -310,7 +341,9 @@ const useRequirementsStore = create(
                   };
                 });
 
+                const requirements = [...catalog, ...imported];
                 set({ requirements, loading: false });
+                registerFrameworksOf(imported);
                 resolve(requirements);
               },
               error: (error) => {
