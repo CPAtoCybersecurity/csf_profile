@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ExternalLink, Import, RefreshCw } from 'lucide-react';
+import { ExternalLink, RefreshCw } from 'lucide-react';
+import PageHeader from '../components/ui/PageHeader';
 import useControlsStore from '../stores/controlsStore';
 import useNotionStore from '../stores/notionStore';
 import useRequirementsStore from '../stores/requirementsStore';
@@ -73,13 +74,13 @@ const AccessKeyForm = ({ onSubmit }) => {
   };
   return (
     <form className="mt-2" onSubmit={handleSubmit}>
-      <label htmlFor="notion-access-key" className="text-sm font-medium">Access key</label>
-      <div className="flex items-center gap-2 mt-1">
+      <label htmlFor="notion-access-key" className="form-label">Access key</label>
+      <div className="flex items-center gap-2">
         <input
           id="notion-access-key"
           type="password"
           autoComplete="off"
-          className="w-full p-2 border rounded"
+          className="field w-full"
           value={key}
           onChange={(e) => setKey(e.target.value)}
         />
@@ -114,24 +115,24 @@ const Connection = ({ status, onCheck, onAccessKey }) => {
 };
 
 const MappingTable = ({ database, mapping, onChange, disabled }) => (
-  <table className="min-w-full text-sm">
+  <table className="table-professional w-full">
     <thead>
-      <tr className="text-left text-xs text-gray-500">
-        <th className="py-1">App field</th>
-        <th className="py-1">Notion property</th>
+      <tr>
+        <th>App field</th>
+        <th>Notion property</th>
       </tr>
     </thead>
     <tbody>
       {SYNC_FIELDS.map(({ key, label, required, hint }) => (
         <tr key={key}>
-          <td className="py-1 pr-4">
+          <td>
             <label htmlFor={`notion-map-${key}`}>{label}{required && ' (required)'}</label>
             {hint && <div className="text-xs text-gray-500">{hint}</div>}
           </td>
-          <td className="py-1">
+          <td>
             <select
               id={`notion-map-${key}`}
-              className="w-full p-2 border rounded"
+              className="field w-full"
               value={mapping[key]?.id || ''}
               onChange={(e) => onChange(key, e.target.value)}
               disabled={disabled}
@@ -295,7 +296,7 @@ const Preview = ({ plan, truncated, database, onApplied }) => {
       <div className="flex items-center gap-4 mb-3 flex-wrap text-sm">
         <label className="inline-flex items-center gap-2">
           Show
-          <select className="p-2 border rounded" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select className="field" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="all">All changes</option>
             <option value="new">New controls</option>
             <option value="add">Empty fields to fill</option>
@@ -458,16 +459,11 @@ const NotionImport = () => {
   const lastSync = database && lastSyncs[database.id];
 
   return (
-    <div className="flex flex-col h-full p-6 overflow-auto">
-      <div className="flex items-center gap-3 mb-6">
-        <Import size={22} />
-        <div>
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Notion Import</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Bring a Notion database of CSF subcategories into your controls, and sync it again when it changes.
-          </p>
-        </div>
-      </div>
+    <div className="page">
+      <PageHeader
+        title="Notion Import"
+        description="Bring a Notion database of CSF subcategories into your controls, and sync it again when it changes."
+      />
 
       <Connection status={status} onCheck={() => { reset(); checkStatus(); }} onAccessKey={saveAccessKey} />
 
@@ -488,10 +484,10 @@ const NotionImport = () => {
             </button>
           )}
         >
-          <label htmlFor="notion-database" className="text-sm font-medium">Notion database</label>
+          <label htmlFor="notion-database" className="form-label">Notion database</label>
           <select
             id="notion-database"
-            className="mt-1 mb-3 w-full p-2 border rounded"
+            className="field w-full mb-3"
             value={database?.id || ''}
             disabled={Boolean(busy)}
             onChange={(e) => { reset(); selectDatabase(e.target.value || null); }}
