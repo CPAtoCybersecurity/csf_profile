@@ -10,7 +10,7 @@ import CSFBadge from '../components/CSFBadge';
 import SortableHeader from '../components/SortableHeader';
 import RequirementDetailPanel from '../components/RequirementDetailPanel';
 import { SkeletonTable } from '../components/SkeletonLoader';
-import { EmptySearchResults, EmptyTableState } from '../components/EmptyState';
+import { EmptySearchResults, EmptyTableState, ErrorState } from '../components/EmptyState';
 import { UserAvatar } from '../components/UserAvatar';
 import { ArtifactBadge, FindingBadge, BadgeGroup } from '../components/BadgeSystem';
 import { RowCheckbox, RowNumber, HeaderCheckbox } from '../components/RowHoverActions';
@@ -35,6 +35,7 @@ const Requirements = () => {
   // Store state
   const requirements = useRequirementsStore((state) => state.requirements);
   const loading = useRequirementsStore((state) => state.loading);
+  const loadError = useRequirementsStore((state) => state.error);
   const loadInitialData = useRequirementsStore((state) => state.loadInitialData);
   const importRequirementsCSV = useRequirementsStore((state) => state.importRequirementsCSV);
   const exportRequirementsCSV = useRequirementsStore((state) => state.exportRequirementsCSV);
@@ -152,7 +153,7 @@ const Requirements = () => {
   // Load data on mount if empty
   useEffect(() => {
     if (requirements.length === 0) {
-      loadInitialData();
+      loadInitialData().catch(() => {});
     }
   }, [requirements.length, loadInitialData]);
 
@@ -435,10 +436,14 @@ const Requirements = () => {
       <div className="flex-1 overflow-auto overflow-x-auto">
         {filteredData.length === 0 ? (
           requirements.length === 0 ? (
-            <EmptyTableState
-              entityName="requirements"
-              onImport={handleImportClick}
-            />
+            loadError ? (
+              <ErrorState error={loadError} onRetry={() => loadInitialData().catch(() => {})} />
+            ) : (
+              <EmptyTableState
+                entityName="requirements"
+                onImport={handleImportClick}
+              />
+            )
           ) : (
             <EmptySearchResults
               onClearFilters={handleClearFilters}

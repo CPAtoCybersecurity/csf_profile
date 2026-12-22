@@ -3,6 +3,7 @@
  * CSV files carry display names ("NIST CSF 2.0") while filters compare
  * framework ids ("nist-csf-2.0") — see issue #269 (empty scope list).
  */
+import { catalogCsv, isFiller } from '../testUtils/catalogCsv';
 import useRequirementsStore, { CSF_FRAMEWORK_ID, normalizeFrameworkId, isCsfRequirement } from './requirementsStore';
 
 describe('normalizeFrameworkId', () => {
@@ -72,16 +73,17 @@ describe('importRequirementsCSV framework normalization', () => {
 
 describe('loadInitialData', () => {
   test('keeps the scope the user set when the framework data reloads', async () => {
-    const csv = 'Requirement ID,Framework,Subcategory ID\nGV.OC-01 Ex1,NIST CSF 2.0,GV.OC-01\nGV.OC-02 Ex1,NIST CSF 2.0,GV.OC-02';
-    global.fetch = jest.fn().mockResolvedValue({ text: async () => csv });
+    const csv = catalogCsv({ 'GV.OC-01 Ex1': 'One', 'GV.OC-02 Ex1': 'Two' });
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, text: async () => csv });
+    const scopes = () => useRequirementsStore.getState().requirements.filter((r) => !isFiller(r)).map((r) => r.inScope);
     const store = useRequirementsStore.getState();
     store.setRequirements([]);
 
     await store.loadInitialData();
-    expect(useRequirementsStore.getState().requirements.map((r) => r.inScope)).toEqual([true, true]);
+    expect(scopes()).toEqual([true, true]);
 
     store.bulkSetInScope(['GV.OC-01 Ex1'], false);
     await store.loadInitialData();
-    expect(useRequirementsStore.getState().requirements.map((r) => r.inScope)).toEqual([false, true]);
+    expect(scopes()).toEqual([false, true]);
   });
 });

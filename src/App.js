@@ -73,7 +73,8 @@ const AppContent = () => {
     // Fix email addresses using store directly
     useUserStore.getState().fixEmailAddresses();
     // Load requirements data from the seed CSV
-    loadRequirements();
+    // A failure is recorded in the store, and the next load tries again.
+    loadRequirements().catch(() => {});
     // Load assessments data from the seed CSV
     loadAssessments();
     // eslint-disable-next-line react-hooks/exhaustive-deps

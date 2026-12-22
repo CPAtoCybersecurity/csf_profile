@@ -2,16 +2,10 @@
  * Imported frameworks across page loads. Each "reload" loads the stores again
  * from localStorage, then loads the shipped catalog the way App.js does.
  */
-const CATALOG_V1 = [
-  'Requirement ID,Framework,Subcategory ID,Implementation Example',
-  'GV.OC-01 Ex1,NIST CSF 2.0,GV.OC-01,Old wording',
-  'GV.OC-02 Ex1,NIST CSF 2.0,GV.OC-02,Retired example'
-].join('\n');
-const CATALOG_V2 = [
-  'Requirement ID,Framework,Subcategory ID,Implementation Example',
-  'GV.OC-01 Ex1,NIST CSF 2.0,GV.OC-01,New wording',
-  'GV.OC-03 Ex1,NIST CSF 2.0,GV.OC-03,Added example'
-].join('\n');
+import { catalogCsv, isFiller } from '../testUtils/catalogCsv';
+
+const CATALOG_V1 = catalogCsv({ 'GV.OC-01 Ex1': 'Old wording', 'GV.OC-02 Ex1': 'Retired example' });
+const CATALOG_V2 = catalogCsv({ 'GV.OC-01 Ex1': 'New wording', 'GV.OC-03 Ex1': 'Added example' });
 const csvFor = (...rows) => ['FRAMEWORK,SUBCATEGORY ID,ID', ...rows].join('\n');
 const ACME = csvFor('acme-policy-1,AC-1,AC-1.a', 'acme-policy-1,AC-2,AC-2.a');
 const SOC2 = csvFor('soc2-2017,CC1,CC1.1');
@@ -30,15 +24,15 @@ const reload = async () => {
   await requirements.getState().loadInitialData();
 };
 const importCsv = (csv, id) => requirements.getState().importRequirementsCSV(csv, id);
-const idsOf = (frameworkId) =>
-  requirements.getState().requirements.filter((r) => r.frameworkId === frameworkId).map((r) => r.id);
+const rows = () => requirements.getState().requirements.filter((r) => !isFiller(r));
+const idsOf = (frameworkId) => rows().filter((r) => r.frameworkId === frameworkId).map((r) => r.id);
 const byId = (id) => requirements.getState().requirements.find((r) => r.id === id);
 const frameworkIds = () => frameworks.getState().frameworks.map((f) => f.id);
 
 beforeEach(async () => {
   localStorage.clear();
   catalog = CATALOG_V1;
-  global.fetch = jest.fn(async () => ({ text: async () => catalog }));
+  global.fetch = jest.fn(async () => ({ ok: true, text: async () => catalog }));
   await reload();
 });
 
@@ -98,7 +92,7 @@ test('an import that finishes while the catalog is loading is kept', async () =>
   openPage();
   const loading = requirements.getState().loadInitialData();
   await importCsv(ACME, 'acme-policy-1');
-  respond({ text: async () => CATALOG_V1 });
+  respond({ ok: true, text: async () => CATALOG_V1 });
   await loading;
 
   expect(idsOf('acme-policy-1')).toEqual(['AC-1.a', 'AC-2.a']);
@@ -157,7 +151,7 @@ describe('a browser with data saved by an earlier version', () => {
 
     await reload();
 
-    expect(requirements.getState().requirements.map((r) => [r.frameworkId, r.id, r.inScope])).toEqual([
+    expect(rows().map((r) => [r.frameworkId, r.id, r.inScope])).toEqual([
       ['nist-csf-2.0', 'GV.OC-01 Ex1', false],
       ['nist-csf-2.0', 'GV.OC-02 Ex1', false],
       ['acme-policy-1', 'AC-1.a', true]
