@@ -6,7 +6,8 @@ import {
   periodLabel
 } from '../../utils/quarterlyProfile';
 import { formatScore } from '../../utils/scoringScale';
-import ScoreChange, { statusOfDelta } from './ScoreChange';
+import ScoreChange from './ScoreChange';
+import TooMuchFlag from './TooMuchFlag';
 
 const scoreText = (score) => (score === null ? 'Not scored' : formatScore(score));
 
@@ -27,9 +28,13 @@ const Notes = ({ notes, currentSubcategoryId }) =>
 
 const RollUpCells = ({ result }) => (
   <>
-    <td className="qp-num">{result.from === null ? '\u2013' : formatScore(result.from)}</td>
-    <td className="qp-num">{result.to === null ? '\u2013' : formatScore(result.to)}</td>
-    <td><ScoreChange status={statusOfDelta(result.delta)} delta={result.delta} /></td>
+    {[result.from, result.to].map((average, i) => (
+      <td key={i === 0 ? 'from' : 'to'} className="qp-num">
+        {average === null ? '\u2013' : formatScore(average)}
+        <TooMuchFlag score={average} />
+      </td>
+    ))}
+    <td><ScoreChange {...result} /></td>
     <td className="qp-muted">{result.comparable} of {result.total} comparable</td>
   </>
 );
@@ -54,13 +59,15 @@ const ComparisonRow = ({ row }) => {
       </th>
       <td className="qp-num">
         {scoreText(row.from.score)}
+        <TooMuchFlag score={row.from.score} />
         {reselected && <span className="qp-muted qp-block">{row.from.subcategoryId}</span>}
       </td>
       <td className="qp-num">
         {scoreText(row.to.score)}
+        <TooMuchFlag score={row.to.score} />
         {reselected && <span className="qp-muted qp-block">{row.to.subcategoryId}</span>}
       </td>
-      <td><ScoreChange status={row.status} delta={row.delta} /></td>
+      <td><ScoreChange status={row.status} delta={row.delta} from={row.from.score} to={row.to.score} /></td>
       <td className="qp-cell-notes"><Notes notes={row.notes} currentSubcategoryId={row.to.subcategoryId} /></td>
     </tr>
   );
@@ -117,14 +124,14 @@ const QuarterComparison = ({ profile, from, to, onPeriodsChange }) => {
                 ? 'Nothing to compare'
                 : `${formatScore(overall.from)} \u2192 ${formatScore(overall.to)}`}
             </div>
-            {overall.delta !== null && (
-              <ScoreChange status={statusOfDelta(overall.delta)} delta={overall.delta} />
-            )}
+            {overall.delta !== null && <ScoreChange {...overall} />}
+            <TooMuchFlag score={overall.to} />
           </div>
           <dl className="qp-counts">
             <div><dt>Improved</dt><dd>{counts.up}</dd></div>
             <div><dt>Declined</dt><dd>{counts.down}</dd></div>
             <div><dt>No change</dt><dd>{counts.same}</dd></div>
+            <div><dt>Involving Too Much Security</dt><dd>{counts.tooMuch}</dd></div>
             <div><dt>Subcategory changed</dt><dd>{counts.reselected}</dd></div>
             <div><dt>Missing a score</dt><dd>{counts.unscored}</dd></div>
           </dl>

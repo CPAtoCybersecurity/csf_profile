@@ -9,6 +9,7 @@ import {
   buildTrend,
   compareQuarters,
   createEntries,
+  isTooMuch,
   isSubcategoryOf,
   nextPeriod,
   normalizeQuarterlyProfiles,
@@ -116,14 +117,16 @@ describe('compareQuarters', () => {
     expect(rowOf(result, 'GV.RM')).toMatchObject({ status: CHANGE.DOWN, delta: -2 });
     expect(rowOf(result, 'GV.RR')).toMatchObject({ status: CHANGE.SAME, delta: 0 });
     expect(rowOf(result, 'GV.OV')).toMatchObject({ status: CHANGE.UNSCORED, delta: null });
-    expect(result.counts).toEqual({ up: 1, down: 1, same: 1, reselected: 1, unscored: 18 });
+    expect(result.counts).toEqual({ up: 1, down: 1, same: 1, tooMuch: 0, reselected: 1, unscored: 18 });
   });
 
   test('a changed subcategory has no delta and stays out of both averages', () => {
     const result = compareQuarters([q1, q2], q1, q2);
     expect(rowOf(result, 'GV.PO')).toMatchObject({ status: CHANGE.RESELECTED, delta: null });
     // (3+6+5)/3 against (5+4+5)/3: the 9 and the 2 for GV.PO appear in neither.
-    expect(result.overall).toEqual({ from: 4.67, to: 4.67, delta: 0, comparable: 3, total: 22 });
+    expect(result.overall).toEqual({
+      from: 4.67, to: 4.67, status: CHANGE.SAME, delta: 0, comparable: 3, total: 22
+    });
     expect(result.functions[1]).toMatchObject({ from: null, to: null, delta: null, comparable: 0 });
   });
 
@@ -149,6 +152,50 @@ describe('compareQuarters', () => {
     expect(rowOf(result, 'GV.OC').notes).toEqual([
       { period: 'Q1 2026', subcategoryId: 'GV.OC-03', text: 'middle' }
     ]);
+  });
+});
+
+describe('Too Much Security: scores above 8', () => {
+  const compareScores = (from, to) => {
+    const a = makeQuarter(2026, 1, { 'GV.OC': { score: from } });
+    const b = makeQuarter(2026, 2, { 'GV.OC': { score: to } });
+    return compareQuarters([a, b], a, b);
+  };
+
+  test('uses the band in the published scoring reference', () => {
+    const file = path.join(__dirname, '../../public/scoring_legend.csv');
+    const { data } = Papa.parse(fs.readFileSync(file, 'utf8'), { header: true, skipEmptyLines: true });
+    const band = data.find((row) => row.Description.startsWith('Too Much Security'));
+    expect(band.Score).toBe('8.1-10.0');
+    expect([7.99, 8, 8.01, 8.1, 9, 10].map(isTooMuch)).toEqual([false, false, true, true, true, true]);
+    expect(isTooMuch(null)).toBe(false);
+  });
+
+  test.each([
+    [7, 8, CHANGE.UP, 1],
+    [8, 7, CHANGE.DOWN, -1],
+    [8, 9, CHANGE.TOO_MUCH, 1],
+    [2, 10, CHANGE.TOO_MUCH, 8],
+    [9, 10, CHANGE.TOO_MUCH, 1],
+    [10, 9, CHANGE.TOO_MUCH, -1],
+    [9, 8, CHANGE.TOO_MUCH, -1],
+    [10, 3, CHANGE.TOO_MUCH, -7],
+    [9, 9, CHANGE.SAME, 0]
+  ])('%i to %i is %s with delta %i', (from, to, status, delta) => {
+    const result = compareScores(from, to);
+    expect(rowOf(result, 'GV.OC')).toMatchObject({ status, delta });
+    expect(result.counts[status]).toBe(1);
+    // One scored category, so its function and the overall average move the same way.
+    expect(result.functions[0]).toMatchObject({ from, to, status, delta });
+    expect(result.overall).toMatchObject({ from, to, status, delta });
+  });
+
+  test('averages stay plain arithmetic, and one above 8 takes the band', () => {
+    const a = makeQuarter(2026, 1, { 'GV.OC': { score: 7 }, 'GV.RM': { score: 8 } });
+    const b = makeQuarter(2026, 2, { 'GV.OC': { score: 10 }, 'GV.RM': { score: 7 } });
+    expect(compareQuarters([a, b], a, b).overall).toMatchObject({
+      from: 7.5, to: 8.5, status: CHANGE.TOO_MUCH, delta: 1
+    });
   });
 });
 

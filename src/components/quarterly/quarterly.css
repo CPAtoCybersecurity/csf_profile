@@ -1,6 +1,9 @@
 /* Quarterly CSF profile. Everything is scoped under .qp and drawn from the
    tokens in index.css, so both themes and a later restyle carry through. */
 
+:root { --score-too-much: #92400e; }
+.dark { --score-too-much: #fbbf24; }
+
 .qp { max-width: 1440px; margin: 0 auto; padding: 16px; color: var(--text-primary); }
 .qp-stack { display: grid; gap: 16px; }
 .qp-stack > * { min-width: 0; }
@@ -72,8 +75,8 @@ textarea.qp-input { resize: vertical; line-height: 1.45; }
 .qp-description { display: block; margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
 .qp-table-scoring .qp-cell-category { width: 17%; }
 .qp-table-scoring .qp-cell-selection { width: 33%; max-width: 0; }
-.qp-table-scoring .qp-cell-score { width: 118px; }
-.qp-table-scoring .qp-cell-change { width: 150px; }
+.qp-table-scoring .qp-cell-score { width: 146px; }
+.qp-table-scoring .qp-cell-change { width: 172px; }
 .qp-table-comparison .qp-cell-category { width: 38%; }
 .qp-table-comparison .qp-cell-notes { width: 34%; }
 .qp-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -86,6 +89,9 @@ textarea.qp-input { resize: vertical; line-height: 1.45; }
 .qp-change-down { color: var(--terminal-red); }
 .qp-change-reselected, .qp-reselected { color: var(--terminal-cyan); }
 .qp-reselected { font-size: 12px; }
+.qp-change-too-much { color: var(--score-too-much); }
+.qp-too-much { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--score-too-much); }
+.qp-group-figure + .qp-too-much { display: inline-flex; margin: 0 0 0 12px; }
 
 /* Narrow screens: each scoring row becomes a stacked block with its own labels,
    because sideways scrolling is a poor way to fill in a form. */

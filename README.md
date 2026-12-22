@@ -271,9 +271,11 @@ The Import CSV function allows you to:
 
 The Quarterly Profile page scores a company once a quarter against the 22 CSF 2.0 categories, with one selected subcategory in each.
 
-* **Assess**: Score each selected subcategory from 1 (lowest maturity) to 10 (highest) and note what improved or changed. A category you have not scored stays "Not scored" and is left out of the averages.
+* **Assess**: Score each selected subcategory from 1 to 10 and note what improved or changed. A category you have not scored stays "Not scored" and is left out of the averages.
 * **Compare**: See any two quarters side by side, by category, by function, and overall, with the commentary recorded in between.
 * **Trend**: Follow the scores across every quarter.
+
+Higher is not always better. Scores and averages above 8 carry the [scoring reference](#scoring-system)'s "Too Much Security" flag. A change that starts or ends above 8 shows its real numbers in a category of its own, and counts as neither an improvement nor a decline. Averages stay plain arithmetic.
 
 A new quarter keeps the previous quarter's subcategories, with blank scores and commentary. You can pick a different subcategory at any time. When a category's subcategory differs between two quarters, the comparison marks it "Not comparable" and leaves it out of the averages instead of showing a change.
 

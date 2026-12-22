@@ -7,6 +7,7 @@ import {
   MIN_SCORE,
   compareEntries,
   getSubcategory,
+  isTooMuch,
   periodKey,
   periodLabel,
   previousQuarter,
@@ -14,8 +15,10 @@ import {
 } from '../../utils/quarterlyProfile';
 import { formatScore } from '../../utils/scoringScale';
 import ScoreChange from './ScoreChange';
+import TooMuchFlag from './TooMuchFlag';
 
 const SCORES = Array.from({ length: MAX_SCORE - MIN_SCORE + 1 }, (_, i) => MIN_SCORE + i);
+const TOO_MUCH_SCORES = SCORES.filter(isTooMuch);
 
 const EntryRow = ({ category, entry, previous, previousLabel, onChange }) => {
   const handleSelection = (subcategoryId) => {
@@ -58,15 +61,20 @@ const EntryRow = ({ category, entry, previous, previousLabel, onChange }) => {
           onChange={(e) => onChange({ score: e.target.value === '' ? null : Number(e.target.value) })}
         >
           <option value="">Not scored</option>
-          {SCORES.map((s) => <option key={s} value={s}>{s}</option>)}
+          {SCORES.filter((s) => !isTooMuch(s)).map((s) => <option key={s} value={s}>{s}</option>)}
+          <optgroup label="Too Much Security">
+            {TOO_MUCH_SCORES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </optgroup>
         </select>
+        <TooMuchFlag score={entry.score} />
       </td>
       {previous && (
         <td data-label={`Since ${previousLabel}`} className="qp-cell-change">
-          <ScoreChange {...compareEntries(previous, entry)} />
+          <ScoreChange {...compareEntries(previous, entry)} from={previous.score} to={entry.score} />
           <span className="qp-muted qp-block">
             {previous.subcategoryId !== entry.subcategoryId && `${previous.subcategoryId}: `}
             {previous.score === null ? 'was not scored' : `was ${previous.score}`}
+            {isTooMuch(previous.score) && ', Too Much Security'}
           </span>
         </td>
       )}
@@ -103,6 +111,7 @@ const QuarterScoring = ({ profile, quarter }) => {
             <div className="qp-figure">
               {summary.overall.average === null ? 'Not scored' : formatScore(summary.overall.average)}
             </div>
+            <TooMuchFlag score={summary.overall.average} />
           </div>
           <div className="qp-progress">
             <label htmlFor="qp-progress">
@@ -111,8 +120,9 @@ const QuarterScoring = ({ profile, quarter }) => {
             <progress id="qp-progress" value={summary.overall.scored} max={summary.overall.total} />
           </div>
           <p className="qp-muted qp-summary-note">
-            1 is the lowest maturity and 10 the highest. Categories that are not scored are left out
-            of the averages. <Link to="/scoring">Scoring reference</Link>
+            Scores run from 1 to 10. Above 8 is Too Much Security: the work is done at excessive
+            cost, so those scores are flagged. Categories that are not scored are left out of the
+            averages. <Link to="/scoring">Scoring reference</Link>
           </p>
         </div>
         <label className="qp-label" htmlFor="qp-quarter-commentary">
@@ -152,6 +162,7 @@ const QuarterScoring = ({ profile, quarter }) => {
                     <span className="qp-group-figure">
                       {average === null ? 'Not scored' : `Average ${formatScore(average)}`}, {scored} of {total} scored
                     </span>
+                    <TooMuchFlag score={average} />
                   </th>
                 </tr>
                 {fn.categories.map((category) => (

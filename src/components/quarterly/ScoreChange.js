@@ -1,19 +1,20 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Minus, Shuffle } from 'lucide-react';
-import { CHANGE } from '../../utils/quarterlyProfile';
+import { AlertTriangle, ArrowDown, ArrowRightLeft, ArrowUp, Minus, Shuffle } from 'lucide-react';
+import { CHANGE, isTooMuch } from '../../utils/quarterlyProfile';
 import { formatScore } from '../../utils/scoringScale';
 
 const signed = (delta) => (delta > 0 ? `+${formatScore(delta)}` : `\u2212${formatScore(Math.abs(delta))}`);
 
-/** Change between two averages, or null when nothing is comparable. */
-export const statusOfDelta = (delta) => {
-  if (delta === null) return CHANGE.UNSCORED;
-  if (delta === 0) return CHANGE.SAME;
-  return delta > 0 ? CHANGE.UP : CHANGE.DOWN;
+const tooMuchText = (from, to) => {
+  if (!isTooMuch(to)) return 'back from above 8';
+  return isTooMuch(from) ? 'still above 8' : 'now above 8';
 };
 
-/** A score change as icon plus words, so it never depends on colour alone. */
-const ScoreChange = ({ status, delta }) => {
+/**
+ * A score change as icon plus words, so it never depends on colour alone.
+ * `from` and `to` are the two scores or averages behind the change.
+ */
+const ScoreChange = ({ status, delta, from, to }) => {
   switch (status) {
     case CHANGE.UP:
       return (
@@ -27,6 +28,14 @@ const ScoreChange = ({ status, delta }) => {
           <ArrowDown size={14} aria-hidden="true" /> {signed(delta)} <span className="sr-only">declined</span>
         </span>
       );
+    case CHANGE.TOO_MUCH: {
+      const Icon = isTooMuch(to) ? AlertTriangle : ArrowRightLeft;
+      return (
+        <span className="qp-change qp-change-too-much">
+          <Icon size={14} aria-hidden="true" /> {signed(delta)}, {tooMuchText(from, to)}
+        </span>
+      );
+    }
     case CHANGE.SAME:
       return (
         <span className="qp-change">

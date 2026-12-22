@@ -135,3 +135,61 @@ test('the trend table lists every quarter and marks a subcategory change', () =>
   expect(screen.getByRole('columnheader', { name: 'Q1 2026' })).toBeInTheDocument();
   expect(screen.getByText('Changed to PR.DS-11')).toBeInTheDocument();
 });
+
+describe('scores above 8', () => {
+  const FLAG = 'Too Much Security';
+  const seed = (from, to) => {
+    const { id } = store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
+    store().updateEntry(id, '2026-Q1', 'PR.AT', { score: from });
+    store().addQuarter(id, { year: 2026, quarter: 2 });
+    store().updateEntry(id, '2026-Q2', 'PR.AT', { score: to });
+  };
+  const counts = () => screen.getAllByRole('definition').map((dd) => dd.textContent);
+
+  test('can be picked in Assess, and are flagged in words', () => {
+    seed(7, 8);
+    renderPage();
+    const row = within(rowFor('PR.AT'));
+    expect(row.getByText('improved')).toBeInTheDocument();
+    expect(row.queryByText(FLAG)).not.toBeInTheDocument();
+
+    const group = row.getByRole('group', { name: FLAG });
+    expect(within(group).getAllByRole('option').map((o) => o.textContent)).toEqual(['9', '10']);
+
+    fireEvent.change(row.getByLabelText('PR.AT-01 score'), { target: { value: '9' } });
+    expect(row.getByText(FLAG)).toBeInTheDocument();
+    expect(row.getByText(/\+2, now above 8/)).toBeInTheDocument();
+    expect(row.queryByText('improved')).not.toBeInTheDocument();
+  });
+
+  test('a rise above 8 has its own place in Compare', () => {
+    seed(7, 10);
+    renderPage('?view=compare');
+    const row = within(rowFor('PR.AT'));
+    expect(row.getByText(FLAG)).toBeInTheDocument();
+    expect(row.getByText(/\+3, now above 8/)).toBeInTheDocument();
+    // Improved, declined, no change, involving Too Much Security, subcategory changed, missing a score
+    expect(counts()).toEqual(['0', '0', '0', '1', '0', '21']);
+    expect(screen.queryByText('improved')).not.toBeInTheDocument();
+  });
+
+  test('coming back to 8 or below is not a decline', () => {
+    seed(10, 7);
+    renderPage('?view=compare');
+    expect(within(rowFor('PR.AT')).getByText(/\u22123, back from above 8/)).toBeInTheDocument();
+    // Improved, declined, no change, involving Too Much Security, subcategory changed, missing a score
+    expect(counts()).toEqual(['0', '0', '0', '1', '0', '21']);
+    expect(screen.queryByText('declined')).not.toBeInTheDocument();
+  });
+
+  test('are flagged in the Trend table, along with averages above 8', () => {
+    seed(7, 9);
+    renderPage('?view=trend');
+    // The category, its function and the overall average, all in Q2 only.
+    ['PR.AT', 'Protect', 'Overall'].forEach((name) => {
+      const [q1, q2] = within(rowFor(name)).getAllByRole('cell');
+      expect(within(q1).queryByText(FLAG)).not.toBeInTheDocument();
+      expect(within(q2).getByText(FLAG)).toBeInTheDocument();
+    });
+  });
+});

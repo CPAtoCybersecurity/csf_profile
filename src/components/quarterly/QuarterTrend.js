@@ -4,6 +4,7 @@ import {
   Legend,
   Line,
   LineChart,
+  ReferenceArea,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -13,12 +14,15 @@ import {
   CSF_FUNCTIONS,
   MAX_SCORE,
   MIN_SCORE,
+  TOO_MUCH_ABOVE,
   buildTrend,
   comparePeriods,
+  isTooMuch,
   nextPeriod,
   periodLabel
 } from '../../utils/quarterlyProfile';
 import { formatScore } from '../../utils/scoringScale';
+import TooMuchFlag from './TooMuchFlag';
 
 // The Dashboard trend chart's function hues: each clears 3:1 on both themes'
 // card backgrounds.
@@ -56,6 +60,7 @@ const chartRows = (trend) => {
 const AverageCell = ({ summary }) => (
   <td className="qp-num">
     {summary.average === null ? '\u2013' : formatScore(summary.average)}
+    <TooMuchFlag score={summary.average} />
     {summary.scored < summary.total && (
       <span className="qp-muted qp-block">{summary.scored} of {summary.total} scored</span>
     )}
@@ -76,6 +81,13 @@ const QuarterTrend = ({ profile }) => {
         <ResponsiveContainer width="100%" height={340}>
           <LineChart data={rows} margin={{ top: 10, right: 30, left: 0, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
+            <ReferenceArea
+              y1={TOO_MUCH_ABOVE}
+              y2={MAX_SCORE}
+              fill="var(--score-too-much)"
+              fillOpacity={0.12}
+              label={{ value: 'Too Much Security', position: 'insideTopLeft', fontSize: 12, fill: 'var(--score-too-much)' }}
+            />
             <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} tickLine={false} />
             <YAxis
               domain={[MIN_SCORE, MAX_SCORE]}
@@ -87,7 +99,7 @@ const QuarterTrend = ({ profile }) => {
               width={30}
             />
             <Tooltip
-              formatter={(value, name) => [formatScore(value), name]}
+              formatter={(value, name) => [`${formatScore(value)}${isTooMuch(value) ? ', Too Much Security' : ''}`, name]}
               contentStyle={{
                 backgroundColor: 'var(--bg-secondary)',
                 border: '1px solid var(--border-dark)',
@@ -123,7 +135,8 @@ const QuarterTrend = ({ profile }) => {
           </LineChart>
         </ResponsiveContainer>
         <p className="qp-muted">
-          Each point averages the categories scored in that quarter.
+          Each point averages the categories scored in that quarter. The shaded band, above 8, is Too
+          Much Security.
           {hasGap && ' A break in a line is a quarter with no assessment.'}
           {hasReselection &&
             ' Some subcategories changed between quarters, so those averages are not like for like. The Compare view leaves them out.'}
@@ -164,6 +177,7 @@ const QuarterTrend = ({ profile }) => {
                     return (
                       <td key={column.key} className="qp-num">
                         {entry.score ?? <span className="qp-muted">Not scored</span>}
+                        <TooMuchFlag score={entry.score} />
                         {column.reselected.includes(category.id) && (
                           <span className="qp-reselected qp-block">Changed to {entry.subcategoryId}</span>
                         )}
