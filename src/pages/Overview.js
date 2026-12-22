@@ -169,7 +169,16 @@ const FunctionsCard = ({ previous, comparison, summary }) => (
                 <strong>{average === null ? '\u2013' : formatScore(average)}</strong>
                 <TooMuchFlag score={average} />
               </td>
-              {change && <td><ScoreChange {...change} /></td>}
+              {change && (
+                <td>
+                  <ScoreChange {...change} />
+                  {change.comparable > 0 && change.comparable < scored && (
+                    <div className="qp-muted ov-basis">
+                      {formatScore(change.from)} {'\u2192'} {formatScore(change.to)} in {change.comparable} comparable
+                    </div>
+                  )}
+                </td>
+              )}
               <td className="qp-wide qp-muted qp-num">{scored} of {total}</td>
             </tr>
           );

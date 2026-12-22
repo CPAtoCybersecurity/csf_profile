@@ -186,6 +186,7 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 .ov-bar { display: block; height: 10px; background: var(--bg-tertiary); border-radius: 5px; overflow: hidden; }
 .ov-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
 .ov-bar > .is-too-much { background: var(--score-too-much); }
+.ov-basis { font-size: 11px; }
 .ov-footnote { margin-top: 10px; }
 
 .ov-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 13px; }

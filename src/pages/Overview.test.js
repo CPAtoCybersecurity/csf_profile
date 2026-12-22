@@ -89,3 +89,17 @@ test('changes above 8 are kept apart from improvements and declines', () => {
   expect(within(govern).queryByText('declined')).not.toBeInTheDocument();
   expect(within(card(/^Overall score/)).getByText('1 score above 8, Too Much Security')).toBeInTheDocument();
 });
+
+test('says what a function change is based on when the score covers more categories', () => {
+  const { id } = store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
+  const score = (key, category, value) => store().updateEntry(id, key, category, { score: value });
+  score('2026-Q1', 'DE.CM', 5);
+  store().addQuarter(id, { year: 2026, quarter: 2 });
+  score('2026-Q2', 'DE.CM', 9);
+  score('2026-Q2', 'DE.AE', 4);
+  renderPage();
+
+  const detect = within(card('Score by function')).getByRole('row', { name: /^Detect/ });
+  expect(within(detect).getByText('6.5')).toBeInTheDocument();
+  expect(within(detect).getByText('5 \u2192 9 in 1 comparable')).toBeInTheDocument();
+});
