@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import useAIStore from '../stores/aiStore';
+import TooMuchFlag from '../components/TooMuchFlag';
+import { getScoringScale } from '../utils/scoringScale';
 import useAssessmentsStore from '../stores/assessmentsStore';
 import useControlsStore from '../stores/controlsStore';
 import { filterByScope } from '../utils/assessmentScope';
@@ -315,7 +317,7 @@ const AIAssistant = () => {
                         <span className="font-medium">{gap.id}</span>
                       </div>
                       <div className="text-sm text-gray-500">
-                        {gap.actualScore} → {gap.targetScore} (gap: {gap.gap})
+                        {gap.actualScore}<TooMuchFlag score={gap.actualScore} scale={getScoringScale(selectedAssessment)} compact /> → {gap.targetScore} (gap: {gap.gap})
                       </div>
                     </div>
                     {gap.observations && (

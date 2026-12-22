@@ -134,13 +134,30 @@ export function decomposeScore(score) {
 }
 
 /**
- * Traffic-light band for a score on its scale. Thresholds are the
- * existing >=8 green / >=5 yellow on the 10-point scale, expressed
- * proportionally (80% / 50% of the scale max).
+ * The scoring reference calls 8.1 to 10 "Too Much Security": the work is done,
+ * but at excessive cost. Higher is therefore not always better, and a score or
+ * average above this line is flagged instead of celebrated. The band belongs to
+ * the 10-point scale; the top of the 5-point scale is Optimizing.
+ */
+export const TOO_MUCH_ABOVE = 8;
+export const isTooMuch = (score, scale = DEFAULT_SCALE) =>
+  scale !== 5 && typeof score === 'number' && score > TOO_MUCH_ABOVE;
+
+/** Where a change that touches the band went. Call it only for such a change. */
+export const tooMuchText = (from, to) => {
+  if (!isTooMuch(to)) return 'back from above 8';
+  return isTooMuch(from) ? 'still above 8' : 'now above 8';
+};
+
+/**
+ * Band for a score on its scale. On the 10-point scale >=5 is yellow, 8 is
+ * green and anything above 8 is 'tooMuch'. The 5-point scale uses the same
+ * proportions (80% / 50% of the maximum) without the top band.
  */
 export function scoreBand(score, scale) {
   const max = scale === 5 ? 5 : DEFAULT_SCALE;
   const num = Number(score) || 0;
+  if (isTooMuch(num, max)) return 'tooMuch';
   if (num >= 0.8 * max) return 'green';
   if (num >= 0.5 * max) return 'yellow';
   return 'red';

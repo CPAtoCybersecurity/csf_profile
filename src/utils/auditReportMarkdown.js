@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { getScoringScale, CMMI_LEVELS } from './scoringScale';
+import { getScoringScale, isTooMuch, tooMuchText, CMMI_LEVELS } from './scoringScale';
 
 // CSF function order and display names
 const FUNCTION_ORDER = ['GOVERN (GV)', 'IDENTIFY (ID)', 'PROTECT (PR)', 'DETECT (DE)', 'RESPOND (RS)', 'RECOVER (RC)'];
@@ -92,19 +92,25 @@ const captureSvgChart = (containerId) => {
 /**
  * Color helpers for HTML table cells
  */
-const gapCellColor = (actual, target) => {
+const gapCellColor = (actual, target, scale) => {
+  if (isTooMuch(actual, scale)) return '#fef3c7'; // amber-100
   if (target === 0) return '#f3f4f6'; // gray-100
   if (actual >= target) return '#dcfce7'; // green-100
   if (actual >= target * 0.7) return '#fef3c7'; // amber-100
   return '#fee2e2'; // red-100
 };
 
-const gapTextColor = (actual, target) => {
+const gapTextColor = (actual, target, scale) => {
+  if (isTooMuch(actual, scale)) return '#92400e'; // amber-800
   if (target === 0) return '#6b7280'; // gray-500
   if (actual >= target) return '#16a34a'; // green-600
   if (actual >= target * 0.7) return '#d97706'; // amber-600
   return '#dc2626'; // red-600
 };
+
+/** A score cell's text, naming the band above 8 so it never rests on colour alone. */
+const scoreCell = (score, scale) =>
+  `${formatScore(score)}${isTooMuch(score, scale) ? '<br>&#9888; Too Much Security' : ''}`;
 
 const ratingBadge = (rating) => {
   const colors = {
@@ -141,8 +147,7 @@ const scoreToMaturityLabel = (score, scale = 10) => {
   if (score < 5) return 'Some Security';
   if (score < 6) return 'Minimally Acceptable';
   if (score < 7) return 'Optimized';
-  if (score < 8) return 'Fully Optimized';
-  return 'Too Much Security (Waste)';
+  return isTooMuch(score) ? 'Too Much Security (Waste)' : 'Fully Optimized';
 };
 
 /**
@@ -355,6 +360,11 @@ export const generateAuditReportMarkdown = ({
     previousQuarterAvg = scopeIds.length > 0 ? prevTotal / scopeIds.length : null;
   }
 
+  const touchesTooMuch = isTooMuch(previousQuarterAvg, scoringScale) || isTooMuch(overallActual, scoringScale);
+  const trendTooMuch = previousQuarterAvg !== null && previousQuarterAvg !== overallActual && touchesTooMuch
+    ? tooMuchText(previousQuarterAvg, overallActual)
+    : null;
+
   // ── Step 11: Governance vs Operations gap analysis ───────────────────
   const govAgg = functionAggregates['GOVERN (GV)'];
   const nonGovFunctions = FUNCTION_ORDER.filter(fn => fn !== 'GOVERN (GV)');
@@ -454,13 +464,13 @@ Based on our assessment of ${totalControls} control implementations across all s
     const agg = functionAggregates[fn];
     if (agg.count > 0) {
       const shortName = FUNCTION_SHORT[fn] || fn;
-      const bg = gapCellColor(agg.avgActual, agg.avgTarget);
-      const tc = gapTextColor(agg.avgActual, agg.avgTarget);
-      executiveSummary += `<tr><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb"><strong>${shortName}</strong></td><td style="padding:6px 8px;text-align:center;color:${tc};font-weight:600;border-bottom:1px solid #e5e7eb">${formatScore(agg.avgActual)}</td><td style="padding:6px 8px;text-align:center;border-bottom:1px solid #e5e7eb">${formatScore(agg.avgTarget)}</td><td style="padding:6px 8px;text-align:center;background:${bg};color:${tc};font-weight:600;border-bottom:1px solid #e5e7eb">${formatScore(agg.avgGap)}</td><td style="padding:6px 8px;text-align:center;border-bottom:1px solid #e5e7eb">${ratingBadge(agg.rating)}</td></tr>\n`;
+      const bg = gapCellColor(agg.avgActual, agg.avgTarget, scoringScale);
+      const tc = gapTextColor(agg.avgActual, agg.avgTarget, scoringScale);
+      executiveSummary += `<tr><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb"><strong>${shortName}</strong></td><td style="padding:6px 8px;text-align:center;color:${tc};font-weight:600;border-bottom:1px solid #e5e7eb">${scoreCell(agg.avgActual, scoringScale)}</td><td style="padding:6px 8px;text-align:center;border-bottom:1px solid #e5e7eb">${formatScore(agg.avgTarget)}</td><td style="padding:6px 8px;text-align:center;background:${bg};color:${tc};font-weight:600;border-bottom:1px solid #e5e7eb">${formatScore(agg.avgGap)}</td><td style="padding:6px 8px;text-align:center;border-bottom:1px solid #e5e7eb">${ratingBadge(agg.rating)}</td></tr>\n`;
     }
   });
 
-  executiveSummary += `<tr style="background:#eff6ff;font-weight:700"><td style="padding:8px">Overall</td><td style="padding:8px;text-align:center">${formatScore(overallActual)}</td><td style="padding:8px;text-align:center">${formatScore(overallTarget)}</td><td style="padding:8px;text-align:center">${formatScore(overallTarget - overallActual)}</td><td style="padding:8px;text-align:center">${ratingBadge(overallRating)}</td></tr>\n</table>`;
+  executiveSummary += `<tr style="background:#eff6ff;font-weight:700"><td style="padding:8px">Overall</td><td style="padding:8px;text-align:center">${scoreCell(overallActual, scoringScale)}</td><td style="padding:8px;text-align:center">${formatScore(overallTarget)}</td><td style="padding:8px;text-align:center">${formatScore(overallTarget - overallActual)}</td><td style="padding:8px;text-align:center">${ratingBadge(overallRating)}</td></tr>\n</table>`;
 
   if (topRisks.length > 0) {
     executiveSummary += `\n\n### Top ${topRisks.length} Priority Gaps\n\n`;
@@ -541,7 +551,9 @@ The organization's overall cybersecurity maturity is assessed at **${overallMatu
     maturitySection += `| Q${selectedQuarter - 1} | ${formatScore(previousQuarterAvg)} | — |\n`;
     maturitySection += `| Q${selectedQuarter} | ${formatScore(overallActual)} | ${trend >= 0 ? '+' : ''}${formatScore(trend)} |\n`;
 
-    if (trend > 0) {
+    if (trendTooMuch) {
+      maturitySection += `\nThe average changed by ${formatScore(trend)} points from Q${selectedQuarter - 1} to Q${selectedQuarter} and is ${trendTooMuch} (Too Much Security). It is counted as neither an improvement nor a decline.\n`;
+    } else if (trend > 0) {
       maturitySection += `\nThe organization demonstrated improvement of ${formatScore(trend)} points from Q${selectedQuarter - 1} to Q${selectedQuarter}, reflecting continued maturation of the cybersecurity program.\n`;
     } else if (trend < 0) {
       maturitySection += `\nScores decreased by ${formatScore(Math.abs(trend))} points from Q${selectedQuarter - 1} to Q${selectedQuarter}. This may indicate regression in control effectiveness or more rigorous assessment criteria applied in the current period.\n`;
@@ -635,7 +647,9 @@ The organization's overall cybersecurity maturity is assessed at **${overallMatu
 
   if (previousQuarterAvg !== null) {
     const trend = overallActual - previousQuarterAvg;
-    if (trend > 0) {
+    if (trendTooMuch) {
+      conclusionSection += `\nThe overall average is ${trendTooMuch} (Too Much Security).${isTooMuch(overallActual, scoringScale) ? ' Management should review whether that level of effort is worth its cost.' : ''}\n`;
+    } else if (trend > 0) {
       conclusionSection += `\nThe organization showed positive momentum with a ${formatScore(trend)}-point improvement from Q${selectedQuarter - 1} to Q${selectedQuarter}, indicating that remediation efforts are taking effect.\n`;
     } else if (trend < 0) {
       conclusionSection += `\nThe decrease of ${formatScore(Math.abs(trend))} points from Q${selectedQuarter - 1} to Q${selectedQuarter} warrants review of remediation program effectiveness and resource allocation.\n`;
@@ -665,15 +679,16 @@ The organization's overall cybersecurity maturity is assessed at **${overallMatu
 
     sortedControls.forEach((cd, idx) => {
       const rowBg = idx % 2 === 0 ? '#ffffff' : '#f9fafb';
-      const scoreBg = gapCellColor(cd.actualScore, cd.targetScore);
-      const scoreTc = gapTextColor(cd.actualScore, cd.targetScore);
+      const scoreBg = gapCellColor(cd.actualScore, cd.targetScore, scoringScale);
+      const scoreTc = gapTextColor(cd.actualScore, cd.targetScore, scoringScale);
       const gapVal = cd.gap;
-      const gapBg = gapVal <= 0 ? '#dcfce7' : gapVal < 2 * scaleRatio ? '#fef3c7' : '#fee2e2';
-      const gapTc = gapVal <= 0 ? '#16a34a' : gapVal < 2 * scaleRatio ? '#d97706' : '#dc2626';
-      appendixA += `<tr style="background:${rowBg}"><td style="padding:4px 10px;border-bottom:1px solid #e5e7eb;font-family:monospace;font-size:13px">${sanitize(cd.controlId)}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb;color:${scoreTc};font-weight:600">${formatScore(cd.actualScore)}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb">${formatScore(cd.targetScore)}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb;background:${gapBg};color:${gapTc};font-weight:600">${formatScore(cd.gap)}</td></tr>\n`;
+      const flagged = isTooMuch(cd.actualScore, scoringScale);
+      const gapBg = flagged ? '#fef3c7' : gapVal <= 0 ? '#dcfce7' : gapVal < 2 * scaleRatio ? '#fef3c7' : '#fee2e2';
+      const gapTc = flagged ? '#92400e' : gapVal <= 0 ? '#16a34a' : gapVal < 2 * scaleRatio ? '#d97706' : '#dc2626';
+      appendixA += `<tr style="background:${rowBg}"><td style="padding:4px 10px;border-bottom:1px solid #e5e7eb;font-family:monospace;font-size:13px">${sanitize(cd.controlId)}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb;color:${scoreTc};font-weight:600">${scoreCell(cd.actualScore, scoringScale)}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb">${formatScore(cd.targetScore)}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb;background:${gapBg};color:${gapTc};font-weight:600">${formatScore(cd.gap)}</td></tr>\n`;
     });
 
-    appendixA += `<tr style="background:#eff6ff;font-weight:700"><td style="padding:6px 10px">Average</td><td style="padding:6px 10px;text-align:center">${formatScore(agg.avgActual)}</td><td style="padding:6px 10px;text-align:center">${formatScore(agg.avgTarget)}</td><td style="padding:6px 10px;text-align:center">${formatScore(agg.avgGap)}</td></tr>\n</table>\n\n`;
+    appendixA += `<tr style="background:#eff6ff;font-weight:700"><td style="padding:6px 10px">Average</td><td style="padding:6px 10px;text-align:center">${scoreCell(agg.avgActual, scoringScale)}</td><td style="padding:6px 10px;text-align:center">${formatScore(agg.avgTarget)}</td><td style="padding:6px 10px;text-align:center">${formatScore(agg.avgGap)}</td></tr>\n</table>\n\n`;
   });
 
   appendixA += '---';

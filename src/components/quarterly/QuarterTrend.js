@@ -14,15 +14,13 @@ import {
   CSF_FUNCTIONS,
   MAX_SCORE,
   MIN_SCORE,
-  TOO_MUCH_ABOVE,
   buildTrend,
   comparePeriods,
-  isTooMuch,
   nextPeriod,
   periodLabel
 } from '../../utils/quarterlyProfile';
-import { formatScore } from '../../utils/scoringScale';
-import TooMuchFlag from './TooMuchFlag';
+import { TOO_MUCH_ABOVE, formatScore, isTooMuch } from '../../utils/scoringScale';
+import TooMuchFlag from '../TooMuchFlag';
 
 // The Dashboard trend chart's function hues: each clears 3:1 on both themes'
 // card backgrounds.

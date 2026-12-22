@@ -1,9 +1,10 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { ClipboardList } from 'lucide-react';
+import { AlertTriangle, ClipboardList } from 'lucide-react';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import Dialog from '../components/ui/Dialog';
-import { getScoringScale } from '../utils/scoringScale';
+import { getScoringScale, isTooMuch, tooMuchText } from '../utils/scoringScale';
+import TooMuchFlag from '../components/TooMuchFlag';
 import {
   RadarChart,
   PolarGrid,
@@ -42,6 +43,57 @@ import EvidenceTracker from '../components/EvidenceTracker';
 const formatScore = (value) => {
   if (value === null || value === undefined) return null;
   return Number(value).toFixed(1);
+};
+
+/** Colour for a score read against its target. A score above 8 is flagged, never green. */
+const scoreColor = (actual, target, scale) => {
+  if (isTooMuch(actual, scale)) return 'score-too-much';
+  if (actual >= target) return 'text-green-600';
+  return actual >= target * 0.7 ? 'text-amber-600' : 'text-red-600';
+};
+
+const varianceColor = (actual, variance, scale, tolerance = scale / 10) => {
+  if (isTooMuch(actual, scale)) return 'score-too-much';
+  if (variance >= 0) return 'text-green-600';
+  return variance >= -tolerance ? 'text-amber-600' : 'text-red-600';
+};
+
+const scoreWithBand = (value, scale) =>
+  `${formatScore(value)}${isTooMuch(Number(value), scale) ? ', Too Much Security' : ''}`;
+
+const TooMuchLegend = () => (
+  <span className="score-too-much font-semibold">
+    <AlertTriangle size={12} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-1px' }} /> Above 8 (Too Much Security)
+  </span>
+);
+
+/** One quarter of the function table: actual, target and variance. */
+const QuarterCells = ({ actual, target, scale }) => {
+  const cell = 'border border-gray-200 px-3 py-3 text-center';
+  const empty = <span className="text-gray-400">-</span>;
+  const variance = actual !== null && target !== null ? +(actual - target).toFixed(1) : null;
+  return (
+    <>
+      <td className={cell} style={{ whiteSpace: 'nowrap' }}>
+        {actual === null ? empty : (
+          <span className={`font-semibold ${scoreColor(actual, target, scale)}`}>
+            {formatScore(actual)}
+            <TooMuchFlag score={actual} scale={scale} compact />
+          </span>
+        )}
+      </td>
+      <td className={cell}>
+        {target === null ? empty : <span className="text-gray-700">{formatScore(target)}</span>}
+      </td>
+      <td className={cell}>
+        {variance === null ? empty : (
+          <span className={`font-semibold ${varianceColor(actual, variance, scale)}`}>
+            {variance >= 0 ? '+' : ''}{formatScore(variance)}
+          </span>
+        )}
+      </td>
+    </>
+  );
 };
 
 // Define the order of functions for the pivot table
@@ -573,6 +625,13 @@ const Dashboard = () => {
           value: delta >= 0 ? `+${delta}` : `${delta}`,
           direction: delta > 0 ? 'up' : delta < 0 ? 'down' : 'neutral',
         };
+        // A change that touches the band is neither an improvement nor a decline.
+        const from = Number(prevAvg.toFixed(1));
+        const to = Number(overallScore);
+        if (Number(delta) !== 0 && (isTooMuch(from, scoringScale) || isTooMuch(to, scoringScale))) {
+          overallTrend.direction = 'tooMuch';
+          overallTrend.note = tooMuchText(from, to);
+        }
       }
     }
 
@@ -606,7 +665,7 @@ const Dashboard = () => {
       },
       openFindings: { value: openCount, trend: null },
     };
-  }, [selectedAssessment, dashboardData, selectedQuarter, artifacts, findings]);
+  }, [selectedAssessment, dashboardData, selectedQuarter, artifacts, findings, scoringScale]);
   // ── End KPI Cards ──────────────────────────────────────────────────────────
 
   // ── Portfolio Overview ─────────────────────────────────────────────────────
@@ -711,6 +770,7 @@ const Dashboard = () => {
               title="Overall Score"
               value={kpiData.overallScore.value}
               subtitle="Avg actual score this quarter"
+              flag={<TooMuchFlag score={Number(kpiData.overallScore.value)} scale={scoringScale} />}
               trend={kpiData.overallScore.trend}
               darkMode={darkMode}
             />
@@ -768,120 +828,14 @@ const Dashboard = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {pivotTableData.map((row, index) => {
-                    const q1Variance = row.Q1Actual !== null && row.Q1Target !== null ? +(row.Q1Actual - row.Q1Target).toFixed(1) : null;
-                    const q2Variance = row.Q2Actual !== null && row.Q2Target !== null ? +(row.Q2Actual - row.Q2Target).toFixed(1) : null;
-                    const q3Variance = row.Q3Actual !== null && row.Q3Target !== null ? +(row.Q3Actual - row.Q3Target).toFixed(1) : null;
-                    const q4Variance = row.Q4Actual !== null && row.Q4Target !== null ? +(row.Q4Actual - row.Q4Target).toFixed(1) : null;
-                    return (
+                  {pivotTableData.map((row, index) => (
                     <tr key={row.name} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                       <td className="border border-gray-200 px-4 py-3 font-medium text-gray-900">{row.name}</td>
-                      {/* Q1 */}
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {row.Q1Actual !== null ? (
-                          <span className={`font-semibold ${row.Q1Actual >= row.Q1Target ? 'text-green-600' : row.Q1Actual >= row.Q1Target * 0.7 ? 'text-amber-600' : 'text-red-600'}`}>
-                            {formatScore(row.Q1Actual)}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {row.Q1Target !== null ? (
-                          <span className="text-gray-700">{formatScore(row.Q1Target)}</span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {q1Variance !== null ? (
-                          <span className={`font-semibold ${q1Variance >= 0 ? 'text-green-600' : q1Variance >= -1 * (scoringScale / 10) ? 'text-amber-600' : 'text-red-600'}`}>
-                            {q1Variance >= 0 ? '+' : ''}{formatScore(q1Variance)}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      {/* Q2 */}
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {row.Q2Actual !== null ? (
-                          <span className={`font-semibold ${row.Q2Actual >= row.Q2Target ? 'text-green-600' : row.Q2Actual >= row.Q2Target * 0.7 ? 'text-amber-600' : 'text-red-600'}`}>
-                            {formatScore(row.Q2Actual)}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {row.Q2Target !== null ? (
-                          <span className="text-gray-700">{formatScore(row.Q2Target)}</span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {q2Variance !== null ? (
-                          <span className={`font-semibold ${q2Variance >= 0 ? 'text-green-600' : q2Variance >= -1 * (scoringScale / 10) ? 'text-amber-600' : 'text-red-600'}`}>
-                            {q2Variance >= 0 ? '+' : ''}{formatScore(q2Variance)}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      {/* Q3 */}
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {row.Q3Actual !== null ? (
-                          <span className={`font-semibold ${row.Q3Actual >= row.Q3Target ? 'text-green-600' : row.Q3Actual >= row.Q3Target * 0.7 ? 'text-amber-600' : 'text-red-600'}`}>
-                            {formatScore(row.Q3Actual)}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {row.Q3Target !== null ? (
-                          <span className="text-gray-700">{formatScore(row.Q3Target)}</span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {q3Variance !== null ? (
-                          <span className={`font-semibold ${q3Variance >= 0 ? 'text-green-600' : q3Variance >= -1 * (scoringScale / 10) ? 'text-amber-600' : 'text-red-600'}`}>
-                            {q3Variance >= 0 ? '+' : ''}{formatScore(q3Variance)}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      {/* Q4 */}
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {row.Q4Actual !== null ? (
-                          <span className={`font-semibold ${row.Q4Actual >= row.Q4Target ? 'text-green-600' : row.Q4Actual >= row.Q4Target * 0.7 ? 'text-amber-600' : 'text-red-600'}`}>
-                            {formatScore(row.Q4Actual)}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {row.Q4Target !== null ? (
-                          <span className="text-gray-700">{formatScore(row.Q4Target)}</span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="border border-gray-200 px-3 py-3 text-center">
-                        {q4Variance !== null ? (
-                          <span className={`font-semibold ${q4Variance >= 0 ? 'text-green-600' : q4Variance >= -1 * (scoringScale / 10) ? 'text-amber-600' : 'text-red-600'}`}>
-                            {q4Variance >= 0 ? '+' : ''}{formatScore(q4Variance)}
-                          </span>
-                        ) : (
-                          <span className="text-gray-400">-</span>
-                        )}
-                      </td>
+                      {['Q1', 'Q2', 'Q3', 'Q4'].map((q) => (
+                        <QuarterCells key={q} actual={row[`${q}Actual`]} target={row[`${q}Target`]} scale={scoringScale} />
+                      ))}
                     </tr>
-                  )})}
+                  ))}
                   {pivotTableData.length === 0 && (
                     <tr>
                       <td colSpan={13} className="border border-gray-200 px-4 py-8 text-center text-gray-500">
@@ -894,6 +848,7 @@ const Dashboard = () => {
             </div>
               <div className="mt-3 text-xs text-gray-500">
                 Actual score colors: <span className="text-green-600 font-semibold">Green (meets target)</span>, <span className="text-amber-600 font-semibold">Amber (70%+ of target)</span>, <span className="text-red-600 font-semibold">Red (&lt;70% of target)</span>
+                {scoringScale !== 5 && <>, <TooMuchLegend /></>}
               </div>
             </div>
 
@@ -926,7 +881,7 @@ const Dashboard = () => {
                     />
                     <Tooltip
                       formatter={(value, name) => [
-                        formatScore(value),
+                        name === 'actual' ? scoreWithBand(value, scoringScale) : formatScore(value),
                         name === 'actual' ? 'Actual Score' : name === 'gap' ? 'Gap to Target' : name
                       ]}
                       contentStyle={{ backgroundColor: chartColors.background, border: `1px solid ${chartColors.border}`, borderRadius: 6, fontSize: 12, color: chartColors.text }}
@@ -1008,18 +963,14 @@ const Dashboard = () => {
                         <tr key={row.categoryId} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                           <td className="border border-gray-300 px-3 py-1 text-sm font-medium text-gray-900">{row.categoryId}</td>
                           <td className="border border-gray-300 px-3 py-1 text-sm text-center">
-                            <span className={`font-semibold ${
-                              row.actualScore >= row.desiredTarget ? 'text-green-600' :
-                              row.actualScore >= row.desiredTarget * 0.7 ? 'text-amber-600' : 'text-red-600'
-                            }`}>
+                            <span className={`font-semibold ${scoreColor(row.actualScore, row.desiredTarget, scoringScale)}`}>
                               {formatScore(row.actualScore)}
+                              <TooMuchFlag score={row.actualScore} scale={scoringScale} compact />
                             </span>
                           </td>
                           <td className="border border-gray-300 px-3 py-1 text-sm text-center">{formatScore(row.desiredTarget)}</td>
                           <td className="border border-gray-300 px-3 py-1 text-sm text-center">
-                            <span className={`font-semibold ${
-                              variance >= 0 ? 'text-green-600' : variance >= -1 ? 'text-amber-600' : 'text-red-600'
-                            }`}>
+                            <span className={`font-semibold ${varianceColor(row.actualScore, variance, scoringScale, 1)}`}>
                               {variance >= 0 ? '+' : ''}{formatScore(variance)}
                             </span>
                           </td>
@@ -1030,11 +981,9 @@ const Dashboard = () => {
                       <tr className="bg-blue-100 font-semibold">
                         <td className="border border-gray-300 px-3 py-2 text-sm text-gray-900">Grand Total</td>
                         <td className="border border-gray-300 px-3 py-2 text-sm text-center">
-                          <span className={`${
-                            grandTotals.actualScore >= grandTotals.desiredTarget ? 'text-green-600' :
-                            grandTotals.actualScore >= grandTotals.desiredTarget * 0.7 ? 'text-amber-600' : 'text-red-600'
-                          }`}>
+                          <span className={scoreColor(grandTotals.actualScore, grandTotals.desiredTarget, scoringScale)}>
                             {formatScore(grandTotals.actualScore)}
+                            <TooMuchFlag score={grandTotals.actualScore} scale={scoringScale} compact />
                           </span>
                         </td>
                         <td className="border border-gray-300 px-3 py-2 text-sm text-center">{formatScore(grandTotals.desiredTarget)}</td>
@@ -1042,9 +991,7 @@ const Dashboard = () => {
                           {(() => {
                             const totalVariance = +(grandTotals.actualScore - grandTotals.desiredTarget).toFixed(1);
                             return (
-                              <span className={`${
-                                totalVariance >= 0 ? 'text-green-600' : totalVariance >= -1 * (scoringScale / 10) ? 'text-amber-600' : 'text-red-600'
-                              }`}>
+                              <span className={varianceColor(grandTotals.actualScore, totalVariance, scoringScale)}>
                                 {totalVariance >= 0 ? '+' : ''}{formatScore(totalVariance)}
                               </span>
                             );
@@ -1061,6 +1008,7 @@ const Dashboard = () => {
                     )}
                   </tbody>
                 </table>
+                {scoringScale !== 5 && <p className="mt-3 text-xs"><TooMuchLegend /></p>}
               </div>
 
               {/* Radar Chart */}
@@ -1105,7 +1053,7 @@ const Dashboard = () => {
                         formatter={(value) => <span style={{ color: chartColors.text, fontSize: 12 }}>{value}</span>}
                       />
                       <Tooltip
-                        formatter={(value) => formatScore(value)}
+                        formatter={(value, name) => (name === 'Actual' ? scoreWithBand(value, scoringScale) : formatScore(value))}
                         contentStyle={{ backgroundColor: chartColors.background, border: `1px solid ${chartColors.border}`, borderRadius: 8, color: chartColors.text }}
                       />
                     </RadarChart>
@@ -1238,7 +1186,7 @@ const Dashboard = () => {
                     width={30}
                   />
                   <Tooltip
-                    formatter={(value, name) => [Number(value).toFixed(2), name]}
+                    formatter={(value, name) => [`${Number(value).toFixed(2)}${isTooMuch(value, scoringScale) ? ', Too Much Security' : ''}`, name]}
                     contentStyle={{
                       backgroundColor: chartColors.background,
                       border: `1px solid ${chartColors.border}`,
@@ -1560,6 +1508,7 @@ const Dashboard = () => {
                       </td>
                       <td className={`py-2 px-3 text-right font-semibold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
                         {formatScore(row.actual)}
+                        <TooMuchFlag score={row.actual} scale={scoringScale} compact />
                       </td>
                       <td className={`py-2 px-3 text-right ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                         {formatScore(row.target)}

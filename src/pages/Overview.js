@@ -14,17 +14,16 @@ import {
   comparePeriods,
   compareQuarters,
   currentPeriod,
-  isTooMuch,
   periodKey,
   periodLabel,
   previousQuarter,
   summarizeQuarter
 } from '../utils/quarterlyProfile';
-import { formatScore } from '../utils/scoringScale';
+import { formatScore, isTooMuch } from '../utils/scoringScale';
 import CompanyForm from '../components/quarterly/CompanyForm';
 import CompanySelect from '../components/quarterly/CompanySelect';
 import ScoreChange from '../components/quarterly/ScoreChange';
-import TooMuchFlag from '../components/quarterly/TooMuchFlag';
+import TooMuchFlag from '../components/TooMuchFlag';
 import PageHeader from '../components/ui/PageHeader';
 import '../components/quarterly/quarterly.css';
 
@@ -103,7 +102,7 @@ const OverallCard = ({ quarter, previous, comparison, summary, trend }) => {
         <progress id="ov-progress" value={overall.scored} max={overall.total} />
       </div>
       {tooMuch > 0 && (
-        <p className="qp-too-much">
+        <p className="too-much-flag">
           <AlertTriangle size={12} aria-hidden="true" />
           {tooMuch} {tooMuch === 1 ? 'score' : 'scores'} above 8, Too Much Security
         </p>
@@ -124,7 +123,7 @@ const OverallCard = ({ quarter, previous, comparison, summary, trend }) => {
               <li key={column.key}>
                 <span>{column.summary.overall.average === null ? '\u2013' : formatScore(column.summary.overall.average)}</span>
                 {isTooMuch(column.summary.overall.average) && (
-                  <span className="qp-too-much" title="Too Much Security">
+                  <span className="too-much-flag" title="Too Much Security">
                     <AlertTriangle size={12} aria-hidden="true" />
                     <span className="sr-only">Too Much Security</span>
                   </span>

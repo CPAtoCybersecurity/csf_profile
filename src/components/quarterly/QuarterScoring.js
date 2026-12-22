@@ -9,21 +9,20 @@ import {
   MIN_SCORE,
   compareEntries,
   getSubcategory,
-  isTooMuch,
   periodKey,
   periodLabel,
   previousQuarter,
   summarizeQuarter
 } from '../../utils/quarterlyProfile';
-import { formatScore } from '../../utils/scoringScale';
+import { formatScore, isTooMuch } from '../../utils/scoringScale';
 import FilterGroup from '../ui/FilterGroup';
 import { confirmAction } from '../ui/confirm';
 import CategoryToggle, { useOpenRows } from './CategoryToggle';
 import ScoreChange from './ScoreChange';
-import TooMuchFlag from './TooMuchFlag';
+import TooMuchFlag from '../TooMuchFlag';
 
 const SCORES = Array.from({ length: MAX_SCORE - MIN_SCORE + 1 }, (_, i) => MIN_SCORE + i);
-const TOO_MUCH_SCORES = SCORES.filter(isTooMuch);
+const TOO_MUCH_SCORES = SCORES.filter((score) => isTooMuch(score));
 const ALL = 'all';
 const NOT_SCORED = 'unscored';
 

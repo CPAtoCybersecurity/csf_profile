@@ -10,7 +10,7 @@ import { formatScore } from '../../utils/scoringScale';
 import FilterGroup from '../ui/FilterGroup';
 import CategoryToggle, { useOpenRows } from './CategoryToggle';
 import ScoreChange from './ScoreChange';
-import TooMuchFlag from './TooMuchFlag';
+import TooMuchFlag from '../TooMuchFlag';
 
 const ALL = 'all';
 const COLUMNS = 6;

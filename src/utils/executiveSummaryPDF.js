@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import { applyPlugin } from 'jspdf-autotable';
-import { getScoringScale, CMMI_LEVELS } from './scoringScale';
+import { getScoringScale, isTooMuch, CMMI_LEVELS } from './scoringScale';
 
 // jspdf-autotable v5 no longer patches jsPDF on import; without this the
 // doc.autoTable calls below throw and the export dies with only a toast.
@@ -54,8 +54,12 @@ const scoreToLabel = (score, scale = 10) => {
   if (score < 1) return 'Initial';
   if (score < 3) return 'Developing';
   if (score < 5) return 'Managed';
+  if (isTooMuch(score)) return 'Too Much Security';
   return 'Optimized';
 };
+
+/** Fill for the gap of a score above 8, which is never shown as green. */
+const TOO_MUCH_RGB = [146, 64, 14];
 
 /**
  * Return an RGB color array based on gap size, proportional to the scale
@@ -291,7 +295,7 @@ export const generateExecutiveSummary = ({
 
   const functionTableRows = functionRows.map((r) => [
     r.name,
-    r.actual !== null ? r.actual.toFixed(1) : '—',
+    r.actual !== null ? `${r.actual.toFixed(1)}${isTooMuch(r.actual, scale) ? '\nToo Much Security' : ''}` : '—',
     r.target !== null ? r.target.toFixed(1) : '—',
     r.gap !== null ? (r.gap > 0 ? r.gap.toFixed(1) : '0.0') : '—',
   ]);
@@ -319,7 +323,8 @@ export const generateExecutiveSummary = ({
       if (data.section === 'body' && data.column.index === 3) {
         const gapVal = parseFloat(data.cell.raw);
         if (!isNaN(gapVal)) {
-          const [r, g, b] = gapColor(gapVal, scale);
+          const isFlagged = isTooMuch(functionRows[data.row.index].actual, scale);
+          const [r, g, b] = isFlagged ? TOO_MUCH_RGB : gapColor(gapVal, scale);
           doc.setFillColor(r, g, b);
           doc.setTextColor(255, 255, 255);
           const { x, y, width, height } = data.cell;

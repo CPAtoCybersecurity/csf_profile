@@ -9,7 +9,6 @@ import {
   buildTrend,
   compareQuarters,
   createEntries,
-  isTooMuch,
   isSubcategoryOf,
   nextPeriod,
   normalizeQuarterlyProfiles,
@@ -17,6 +16,7 @@ import {
   selectionSource,
   summarizeQuarter
 } from './quarterlyProfile';
+import { isTooMuch } from './scoringScale';
 
 const makeQuarter = (year, quarter, overrides = {}, commentary = '') => {
   const entries = createEntries();
@@ -167,7 +167,7 @@ describe('Too Much Security: scores above 8', () => {
     const { data } = Papa.parse(fs.readFileSync(file, 'utf8'), { header: true, skipEmptyLines: true });
     const band = data.find((row) => row.Description.startsWith('Too Much Security'));
     expect(band.Score).toBe('8.1-10.0');
-    expect([7.99, 8, 8.01, 8.1, 9, 10].map(isTooMuch)).toEqual([false, false, true, true, true, true]);
+    expect([7.99, 8, 8.01, 8.1, 9, 10].map((score) => isTooMuch(score))).toEqual([false, false, true, true, true, true]);
     expect(isTooMuch(null)).toBe(false);
   });
 

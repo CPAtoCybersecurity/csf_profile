@@ -1,9 +1,6 @@
 /* The Overview page (ov-) and the quarterly assess, compare and trend views (qp-).
    Drawn from the tokens in index.css, so both themes carry through. */
 
-:root { --score-too-much: #92400e; }
-.dark { --score-too-much: #fbbf24; }
-
 .qp-stack { display: grid; gap: 16px; }
 .qp-stack > * { min-width: 0; }
 .qp-panel { padding: 16px; }
@@ -151,8 +148,6 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
 .qp-change-reselected, .qp-reselected { color: var(--terminal-cyan); }
 .qp-reselected { font-size: 12px; margin-left: 6px; }
 .qp-change-too-much { color: var(--score-too-much); }
-.qp-too-much { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; color: var(--score-too-much); }
-.qp-too-much svg { flex-shrink: 0; }
 .qp-wide .qp-reselected { margin-left: 0; }
 
 /* --- Overview --- */
@@ -231,7 +226,7 @@ textarea.qp-input { display: block; resize: vertical; line-height: 1.45; }
   .qp-table tbody .qp-detail > td { padding: 6px 12px 16px; }
   .qp-table thead th, .qp-change { white-space: normal; overflow-wrap: anywhere; }
   .qp-table .qp-muted { white-space: normal; }
-  .qp-table .qp-too-much { flex-wrap: wrap; gap: 0 4px; font-size: 11px; white-space: normal; }
+  .qp-table .too-much-flag { flex-wrap: wrap; gap: 0 4px; font-size: 11px; white-space: normal; }
   .qp-toggle { display: grid; grid-template-columns: 14px auto 1fr; gap: 0 6px; min-height: 36px; }
   .qp-toggle .qp-name { grid-column: 2 / -1; grid-row: 2; white-space: normal; font-size: 12px; line-height: 1.3; }
   .qp-score { height: 36px; }

@@ -23,6 +23,7 @@ import Dialog from '../components/ui/Dialog';
 import { confirmAction } from '../components/ui/confirm';
 import EmptyState from '../components/EmptyState';
 import ScoreSelect from '../components/ScoreSelect';
+import TooMuchFlag from '../components/TooMuchFlag';
 import RecordPanel, { CommentsButton } from '../components/RecordPanel';
 
 // Stores
@@ -1695,6 +1696,7 @@ Format as a numbered list. Be specific and actionable.`;
   const getScoreBadgeStyle = (score) => {
     if (!score || score === 0) return 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300';
     const band = scoreBand(score, getScoringScale(currentAssessment));
+    if (band === 'tooMuch') return 'score-badge-too-much';
     if (band === 'green') return 'bg-green-100 text-green-700 dark:bg-green-600 dark:text-white';
     if (band === 'yellow') return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-600 dark:text-white';
     return 'bg-red-100 text-red-700 dark:bg-red-600 dark:text-white';
@@ -2140,7 +2142,13 @@ Format as a numbered list. Be specific and actionable.`;
 
                   {/* Q Actual Score */}
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-500 dark:text-gray-400">{selectedQuarter} Actual Score</span>
+                    <div>
+                      <span className="text-sm text-gray-500 dark:text-gray-400">{selectedQuarter} Actual Score</span>
+                      <TooMuchFlag
+                        score={currentObservation.quarters?.[selectedQuarter]?.actualScore}
+                        scale={getScoringScale(currentAssessment)}
+                      />
+                    </div>
                     {editMode ? (
                       <ScoreSelect
                         value={currentObservation.quarters?.[selectedQuarter]?.actualScore || 0}
@@ -2364,6 +2372,7 @@ Format as a numbered list. Be specific and actionable.`;
                   <div className="w-20 flex-shrink-0">
                     <span className={`px-2 py-0.5 rounded text-sm font-bold ${getScoreBadgeStyle(quarterData.actualScore)}`}>
                       {quarterData.actualScore || '-'}
+                      <TooMuchFlag score={quarterData.actualScore} scale={getScoringScale(currentAssessment)} compact />
                     </span>
                   </div>
 

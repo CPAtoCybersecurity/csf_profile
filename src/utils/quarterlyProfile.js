@@ -15,17 +15,10 @@
  *    decline. It has its own status and keeps its real delta.
  */
 import CSF_CORE from '../data/csfCore.json';
+import { isTooMuch } from './scoringScale';
 
 export const MIN_SCORE = 1;
 export const MAX_SCORE = 10;
-
-/**
- * The scoring reference calls 8.1 to 10 "Too Much Security": the work is done,
- * but at excessive cost. Higher is therefore not always better, and a score or
- * average above this line is flagged instead of celebrated.
- */
-export const TOO_MUCH_ABOVE = 8;
-export const isTooMuch = (score) => typeof score === 'number' && score > TOO_MUCH_ABOVE;
 
 export const QUARTERS = [1, 2, 3, 4];
 export const MIN_YEAR = 1970;
