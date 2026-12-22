@@ -13,6 +13,7 @@ export const ACTION_META = {
   control_created: { label: 'Control Created', color: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' },
   control_updated: { label: 'Control Updated', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200' },
   control_deleted: { label: 'Control Deleted', color: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' },
+  notion_import: { label: 'Notion Import', color: 'bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200' },
   assessment_created: { label: 'Assessment Created', color: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' },
   assessment_updated: { label: 'Assessment Updated', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200' },
   assessment_deleted: { label: 'Assessment Deleted', color: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' },
