@@ -273,14 +273,18 @@ const useRequirementsStore = create(
               header: true,
               skipEmptyLines: true,
               complete: (results) => {
+                // This runs on every page load, so carry over the scope the user set.
+                const savedScope = new Map(get().requirements.map(r => [r.id, r.inScope]));
                 const requirements = results.data.map(row => {
                   // Extract category ID from category string if present
                   const categoryIdMatch = row['Category Name'] && row['Category Name'].match(/\(([^)]+)\)/);
                   const categoryId = categoryIdMatch ? categoryIdMatch[1] : '';
 
+                  const id = row['Requirement ID'] || row.ID || '';
+
                   return {
                     // === FRAMEWORK DATA (Read-Only) ===
-                    id: row['Requirement ID'] || row.ID || '',
+                    id,
                     frameworkId: normalizeFrameworkId(row.Framework || row.FRAMEWORK) || CSF_FRAMEWORK_ID,
                     function: row['CSF Function'] || row['CSF FUNCTION'] || row.Function || '',
                     functionDescription: row['CSF Function Description'] || row['Function Description'] || '',
@@ -292,7 +296,7 @@ const useRequirementsStore = create(
                     implementationExample: row['Implementation Example'] || row['IMPLEMENTATION EXAMPLE'] || '',
 
                     // === SCOPE (User-Manageable) ===
-                    inScope: true, // All pre-loaded requirements are in scope
+                    inScope: savedScope.get(id) ?? true, // Pre-loaded requirements start in scope
 
                     // === DEPRECATED FIELDS (Migrate to controlsStore) ===
                     // These are loaded for backward compatibility but should NOT be edited here.

@@ -69,3 +69,19 @@ describe('importRequirementsCSV framework normalization', () => {
     expect(requirements.filter(r => r.frameworkId === 'nist-csf-2.0')).toHaveLength(1);
   });
 });
+
+describe('loadInitialData', () => {
+  test('keeps the scope the user set when the framework data reloads', async () => {
+    const csv = 'Requirement ID,Framework,Subcategory ID\nGV.OC-01 Ex1,NIST CSF 2.0,GV.OC-01\nGV.OC-02 Ex1,NIST CSF 2.0,GV.OC-02';
+    global.fetch = jest.fn().mockResolvedValue({ text: async () => csv });
+    const store = useRequirementsStore.getState();
+    store.setRequirements([]);
+
+    await store.loadInitialData();
+    expect(useRequirementsStore.getState().requirements.map((r) => r.inScope)).toEqual([true, true]);
+
+    store.bulkSetInScope(['GV.OC-01 Ex1'], false);
+    await store.loadInitialData();
+    expect(useRequirementsStore.getState().requirements.map((r) => r.inScope)).toEqual([false, true]);
+  });
+});

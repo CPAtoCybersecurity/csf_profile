@@ -5,6 +5,8 @@ import helmet from "helmet";
 import bodyParser from "body-parser";
 
 import aiRoutes from "./routes/ai.js";
+import notionRoutes from "./routes/notion.js";
+import { ACCESS_KEY_HEADER } from "./middlewares/notionAccess.js";
 import { apiLimiter } from "./utils/rateLimiter.js";
 
 const app = express();
@@ -28,7 +30,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', ACCESS_KEY_HEADER],
   optionsSuccessStatus: 200
 };
 
@@ -61,6 +63,10 @@ app.use(bodyParser.json());
 app.get("/", (req, res) => {
   res.json({ message: "Welcome to the Express server!" });
 });
+
+// Before apiLimiter, which counts every caller behind a same-host proxy as one
+// IP. These routes have their own limits.
+app.use("/api/notion", notionRoutes);
 
 // Apply rate limiting
 // Standard limiter for all /api routes (50 req/15min)

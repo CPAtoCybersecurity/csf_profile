@@ -262,6 +262,9 @@ const CONTROL = struct({
   findings: SHARE,
   controlEvaluationBackLink: SHARE,
   externalUrl: { default: EMPTY_STRING, includePrivate: SHARE }, // #284
+  // Notion page link + sync fingerprints. OMIT in both modes: it points into
+  // the sender's workspace and means nothing to another install.
+  notionSync: OMIT,
   assessmentId: SHARE,
   seedSource: SHARE,
   createdDate: SHARE,

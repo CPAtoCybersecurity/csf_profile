@@ -37,6 +37,7 @@ const Findings = lazy(() => import('./pages/Findings'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
 const Metrics = lazy(() => import('./pages/Metrics'));
 const Inventory = lazy(() => import('./pages/Inventory'));
+const NotionImport = lazy(() => import('./pages/NotionImport'));
 
 // Lightweight fallback shown while a route chunk loads or its store hydrates.
 const RouteFallback = () => (
@@ -135,6 +136,7 @@ const AppContent = () => {
               <Route path="/assessments" element={<Assessments />} />
               <Route path="/metrics" element={<Metrics />} />
               <Route path="/inventory" element={<Inventory />} />
+              <Route path="/notion" element={<NotionImport />} />
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/scoring" element={<ScoringLegend />} />
               <Route path="/artifacts" element={<Artifacts />} />

@@ -170,6 +170,11 @@ jobs:
       - name: Run tests
         run: npm test -- --watchAll=false
 
+      - name: Run backend tests
+        run: |
+          npm ci --prefix server
+          npm test --prefix server
+
       # Compile check only for now: 22 pre-existing eslint warnings (10 files) would fail
       # the build under CI=true. They are tracked as good-first-issues; when the count
       # hits zero, remove CI=false so warnings block again.
