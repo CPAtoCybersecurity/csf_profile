@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import http from "node:http";
+import net from "node:net";
 import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 import express from "express";
 import notionRoutes from "../routes/notion.js";
@@ -8,6 +10,8 @@ import { notionLimiter } from "../utils/rateLimiter.js";
 import { MOCK_TOKEN, createMockNotion, database, select, templateDatabase, text, title, uuid } from "./mockNotion.js";
 
 const LARGE_DB = uuid(500);
+const ACCESS_KEY = "test-access-key-0123456789";
+const KEY_HEADER = "X-Notion-Access-Key";
 const listen = (server) => new Promise((resolve) => {
   server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${server.address().port}`));
 });
@@ -25,20 +29,21 @@ let logged;
 const originalConsoleError = console.error;
 
 const get = async (path, headers = {}) => {
-  const response = await fetch(`${api}${path}`, { headers });
+  const response = await fetch(`${api}${path}`, { headers: { [KEY_HEADER]: ACCESS_KEY, ...headers } });
   return { status: response.status, headers: response.headers, body: await response.json() };
 };
 const rowsPath = (id, ...names) =>
   `/api/notion/databases/${id}/rows?${new URLSearchParams(names.map((name) => ["properties", name]))}`;
 
-// fetch() does not let a caller set Host.
-const getWithHost = (host) => new Promise((resolve, reject) => {
-  const { port } = new URL(api);
-  http.get({ host: "127.0.0.1", port, path: "/api/notion/status", headers: { Host: host } }, (res) => {
-    res.resume();
-    resolve(res.statusCode);
-  }).on("error", reject);
-});
+// Sends exactly these headers. fetch() does not let a caller set Host.
+const rawGet = (headers, { path = "/api/notion/status", port = new URL(api).port } = {}) =>
+  new Promise((resolve, reject) => {
+    http.get({ host: "127.0.0.1", port, path, headers, agent: false }, async (res) => {
+      let body = "";
+      for await (const chunk of res) body += chunk;
+      resolve({ status: res.statusCode, body: JSON.parse(body) });
+    }).on("error", reject);
+  });
 
 before(async () => {
   mock = createMockNotion({
@@ -49,6 +54,7 @@ before(async () => {
 
 beforeEach(async () => {
   process.env.NOTION_TOKEN = MOCK_TOKEN;
+  process.env.NOTION_ACCESS_KEY = ACCESS_KEY;
   delete process.env.NOTION_ALLOW_REMOTE;
   mock.requests.length = 0;
   mock.failures.length = 0;
@@ -194,13 +200,110 @@ describe("read-only", () => {
 });
 
 describe("access", () => {
-  test("refuses proxied requests and unknown hosts unless remote access is allowed", async () => {
-    assert.equal((await get("/api/notion/status", { "X-Forwarded-For": "203.0.113.7" })).status, 403);
-    assert.equal(await getWithHost("attacker.example"), 403);
-    assert.equal(await getWithHost("localhost:4000"), 200);
+  // What a backend sees behind "proxy_pass http://localhost:4000;" with no
+  // other nginx settings: a loopback socket, a local Host, no forwarding header.
+  const DEFAULT_NGINX = { Host: "localhost:4000", Connection: "close" };
 
+  test("refuses a request that looks local but has no access key", async () => {
+    for (const path of ["/api/notion/status", "/api/notion/databases", rowsPath(LARGE_DB, "Name")]) {
+      const { status, body } = await rawGet(DEFAULT_NGINX, { path });
+      assert.equal(status, 401, path);
+      assert.deepEqual(Object.keys(body), ["error", "code"]);
+      assert.equal(body.code, "access_key_required");
+    }
+    assert.equal(mock.requests.length, 0);
+  });
+
+  test("accepts only the exact key", async () => {
+    for (const key of ["", "wrong", ACCESS_KEY.slice(0, -1), `${ACCESS_KEY}x`, ACCESS_KEY.toUpperCase(), MOCK_TOKEN]) {
+      assert.equal((await rawGet({ ...DEFAULT_NGINX, [KEY_HEADER]: key })).status, 401, key);
+    }
+    assert.equal(mock.requests.length, 0);
+    assert.equal((await rawGet({ ...DEFAULT_NGINX, [KEY_HEADER]: ACCESS_KEY })).status, 200);
+  });
+
+  test("stays closed when the key is missing, short, or the Notion token", async () => {
+    process.env.NOTION_TOKEN = "ntn_a_token_long_enough_to_be_a_key";
+    for (const configured of [undefined, "", "   ", "too-short", process.env.NOTION_TOKEN]) {
+      if (configured === undefined) delete process.env.NOTION_ACCESS_KEY;
+      else process.env.NOTION_ACCESS_KEY = configured;
+      const { status, body } = await rawGet({ ...DEFAULT_NGINX, [KEY_HEADER]: configured?.trim() || "" });
+      assert.equal(status, 503, configured);
+      assert.equal(body.code, "access_key_not_configured");
+    }
+    assert.equal(mock.requests.length, 0);
+  });
+
+  test("wrong keys count against the rate limit", async () => {
+    const statuses = [];
+    for (let i = 0; i < 31; i += 1) statuses.push((await rawGet({ ...DEFAULT_NGINX, [KEY_HEADER]: `guess-${i}` })).status);
+    assert.equal(statuses[29], 401);
+    assert.equal(statuses[30], 429);
+  });
+
+  test("refuses proxied requests and unknown hosts, even with the key", async () => {
+    const proxyHeaders = [
+      "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Forwarded-Port", "X-Forwarded-Server",
+      "X-Real-IP", "Forwarded", "Via"
+    ];
+    for (const name of proxyHeaders) {
+      const { status, body } = await get("/api/notion/status", { [name]: "203.0.113.7" });
+      assert.equal(status, 403, name);
+      assert.equal(body.code, "local_only");
+    }
+    assert.equal((await rawGet({ Host: "attacker.example", [KEY_HEADER]: ACCESS_KEY })).status, 403);
+    assert.equal(mock.requests.length, 0);
+  });
+
+  test("NOTION_ALLOW_REMOTE lifts the locality checks but not the key", async () => {
     process.env.NOTION_ALLOW_REMOTE = "true";
-    assert.equal(await getWithHost("csf.example.com"), 200);
+    const remote = { Host: "csf.example.com", "X-Forwarded-For": "203.0.113.7" };
+    assert.equal((await rawGet(remote)).status, 401);
+    assert.equal((await rawGet({ ...remote, [KEY_HEADER]: ACCESS_KEY })).status, 200);
+  });
+
+  test("the real server refuses a default same-host proxy and lets the app send the key", async () => {
+    const probe = net.createServer();
+    const port = new URL(await listen(probe)).port;
+    await new Promise((resolve) => { probe.close(resolve); });
+    const child = spawn(process.execPath, ["index.js"], {
+      cwd: new URL("..", import.meta.url),
+      env: { ...process.env, PORT: port, ALLOWED_ORIGINS: "http://localhost:3000", NOTION_ALLOW_REMOTE: "" },
+      stdio: ["ignore", "pipe", "inherit"]
+    });
+    // Forwards like nginx's defaults: upstream Host, nothing added.
+    const proxy = http.createServer((req, res) => {
+      const headers = { ...req.headers, host: `localhost:${port}`, connection: "close" };
+      req.pipe(http.request({ host: "127.0.0.1", port, path: req.url, method: req.method, headers }, (upstream) => {
+        res.writeHead(upstream.statusCode, upstream.headers);
+        upstream.pipe(res);
+      }));
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        child.stdout.on("data", (chunk) => { if (String(chunk).includes("Server is running")) resolve(); });
+        child.on("exit", () => reject(new Error("server exited before it was ready")));
+      });
+      const proxyPort = new URL(await listen(proxy)).port;
+      const viaProxy = await rawGet({ Host: "csf.example.com" }, { port: proxyPort, path: rowsPath(LARGE_DB, "Name") });
+      assert.equal(viaProxy.status, 401);
+      assert.equal(mock.requests.length, 0);
+
+      const preflight = await fetch(`http://127.0.0.1:${port}/api/notion/status`, {
+        method: "OPTIONS",
+        headers: {
+          Origin: "http://localhost:3000",
+          "Access-Control-Request-Method": "GET",
+          "Access-Control-Request-Headers": KEY_HEADER.toLowerCase()
+        }
+      });
+      assert.match(preflight.headers.get("access-control-allow-headers"), new RegExp(KEY_HEADER, "i"));
+      assert.equal((await rawGet({ Host: `localhost:${port}`, [KEY_HEADER]: ACCESS_KEY }, { port })).status, 200);
+    } finally {
+      child.kill();
+      proxy.close();
+      proxy.closeAllConnections();
+    }
   });
 });
 

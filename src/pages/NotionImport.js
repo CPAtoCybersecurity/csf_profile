@@ -53,12 +53,45 @@ const SetupSteps = () => (
       <a href="https://app.notion.com/developers/connections" target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 underline">Notion developer portal</a>,
       {' '}create an internal connection. Read content is the only capability it needs, plus user information with email addresses if your owners are Notion people.
     </li>
-    <li>Copy its API token into <code>NOTION_TOKEN</code> in the <code>.env</code> file next to the app, never into this page. Then restart the backend with <code>node server/index.js</code>.</li>
+    <li>Copy its API token into <code>NOTION_TOKEN</code> in the <code>.env</code> file next to the app, never into this page.</li>
+    <li>In the same file, set <code>NOTION_ACCESS_KEY</code> to a random password of at least 20 characters. This page asks for it once the backend is restarted with <code>node server/index.js</code>.</li>
     <li>In Notion, open the database with your subcategories, choose ••• then Add connections, and pick your connection.</li>
   </ol>
 );
 
-const Connection = ({ status, onCheck }) => {
+const AccessKeyForm = ({ onSubmit }) => {
+  const [key, setKey] = useState('');
+  const [error, setError] = useState(null);
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    try {
+      setError(null);
+      onSubmit(key.trim());
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  return (
+    <form className="mt-2" onSubmit={handleSubmit}>
+      <label htmlFor="notion-access-key" className="text-sm font-medium">Access key</label>
+      <div className="flex items-center gap-2 mt-1">
+        <input
+          id="notion-access-key"
+          type="password"
+          autoComplete="off"
+          className="w-full p-2 border rounded"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+        />
+        <button type="submit" className="btn-terminal btn-terminal-primary" disabled={!key.trim()}>Connect</button>
+      </div>
+      <p className="text-xs text-gray-500 mt-1">Remembered until you close this browser tab.</p>
+      {error && <p className="text-sm mt-1" role="alert">{error}</p>}
+    </form>
+  );
+};
+
+const Connection = ({ status, onCheck, onAccessKey }) => {
   let message = 'Checking the connection…';
   if (!status.checking) {
     if (status.connected) message = `Connected to ${status.workspace || 'Notion'}. The app only reads from Notion.`;
@@ -74,7 +107,8 @@ const Connection = ({ status, onCheck }) => {
       )}
     >
       <p className="text-sm" role="status">{message}</p>
-      {!status.checking && !status.connected && <div className="mt-2"><SetupSteps /></div>}
+      {status.needsKey && !status.checking && <AccessKeyForm onSubmit={onAccessKey} />}
+      {!status.checking && !status.connected && !status.needsKey && <div className="mt-2"><SetupSteps /></div>}
     </Section>
   );
 };
@@ -367,7 +401,7 @@ const Result = ({ result }) => (
 const NotionImport = () => {
   const {
     status, databases, databasesTruncated, databaseId, mappings, lastSyncs,
-    checkStatus, loadDatabases, selectDatabase, setMapping, getMapping, loadRows
+    checkStatus, saveAccessKey, loadDatabases, selectDatabase, setMapping, getMapping, loadRows
   } = useNotionStore();
   const controls = useControlsStore((s) => s.controls);
   const requirements = useRequirementsStore((s) => s.requirements);
@@ -435,7 +469,7 @@ const NotionImport = () => {
         </div>
       </div>
 
-      <Connection status={status} onCheck={() => { reset(); checkStatus(); }} />
+      <Connection status={status} onCheck={() => { reset(); checkStatus(); }} onAccessKey={saveAccessKey} />
 
       {error && <div className="callout callout-danger text-sm mb-4" role="alert">{error}</div>}
 

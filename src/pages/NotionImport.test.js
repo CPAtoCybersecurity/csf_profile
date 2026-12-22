@@ -50,6 +50,7 @@ const importAll = async () => {
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
   rows = [
     notionRow('GV.OC-01', { Owner: 'nadia.khan <nadia.khan@almasecurity.com>', 'Test Procedures': 'Read the charter', 'In Scope?': 'Yes' }),
     notionRow('DE.AE-02', { Owner: 'Sam New <sam@example.com>', 'Test Procedures': '', 'In Scope?': 'No' }),
@@ -81,6 +82,49 @@ describe('connection', () => {
     expect(screen.getByText(/Add connections/)).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Notion database')).not.toBeInTheDocument();
+  });
+
+  describe('access key', () => {
+    const KEY = 'test-access-key-0123456789';
+    const sentKeys = () => global.fetch.mock.calls.map(([, options]) => options.headers['X-Notion-Access-Key']);
+    const submitKey = async (key) => {
+      fireEvent.change(await screen.findByLabelText('Access key'), { target: { value: key } });
+      fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    };
+
+    beforeEach(() => {
+      const connected = respond['/status'];
+      respond['/status'] = () => (sentKeys().at(-1) === KEY
+        ? connected()
+        : json({ error: 'Enter the access key from NOTION_ACCESS_KEY in the backend\'s .env file.', code: 'access_key_required' }, 401));
+    });
+
+    test('asks for the key, then sends it with every request and keeps it out of saved data', async () => {
+      renderPage();
+      await submitKey(` ${KEY} `);
+      await importAll();
+      expect(sentKeys()[0]).toBe('');
+      expect(sentKeys().slice(1).every((key) => key === KEY)).toBe(true);
+      expect(sentKeys().length).toBeGreaterThan(3);
+      expect(JSON.stringify({ ...window.localStorage })).not.toContain(KEY);
+      expect(JSON.stringify(exportAllDataJSON({ controlsStore: useControlsStore }))).not.toContain(KEY);
+    });
+
+    test('forgets a rejected key and asks again', async () => {
+      renderPage();
+      await submitKey('not-the-right-key-000');
+      expect(await screen.findByText(/was not accepted/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Access key')).toHaveAttribute('type', 'password');
+      expect(window.sessionStorage).toHaveLength(0);
+    });
+
+    test('refuses a Notion token without sending or saving it', async () => {
+      renderPage();
+      await submitKey('ntn_1234567890abcdef');
+      expect(screen.getByRole('alert')).toHaveTextContent('looks like your Notion token');
+      expect(sentKeys()).toEqual(['']);
+      expect(window.sessionStorage).toHaveLength(0);
+    });
   });
 
   test('says so when there is no backend', async () => {

@@ -11,20 +11,30 @@ import { SYNC_FIELDS, autoMapProperties, buildSyncFields, findUser } from '../ut
  * applies an approved sync plan to the other stores.
  *
  * The Notion token stays on the backend. Only the user's choices (database,
- * property mapping, last sync summary) are persisted here.
+ * property mapping, last sync summary) are persisted here. The access key the
+ * backend asks for is a separate secret; see saveAccessKey.
  */
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || '';
 
+// Kept for this browser tab only: out of localStorage, backups and exports.
+const ACCESS_KEY_STORAGE = 'csf-notion-access-key';
+
 const request = async (path) => {
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}/api/notion${path}`);
+    response = await fetch(`${API_BASE_URL}/api/notion${path}`, {
+      headers: { 'X-Notion-Access-Key': window.sessionStorage.getItem(ACCESS_KEY_STORAGE) || '' }
+    });
   } catch {
     throw new Error('Can\'t reach the backend. Start it with "node server/index.js", then try again.');
   }
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error || 'The backend could not complete the Notion request.');
+  if (!response.ok) {
+    const error = new Error(body?.error || 'The backend could not complete the Notion request.');
+    error.code = body?.code;
+    throw error;
+  }
   // Without a backend, a static host answers every path with the app's HTML.
   if (!body) throw new Error('No backend is available at this address, so the Notion import can\'t run.');
   return body;
@@ -72,7 +82,7 @@ const useNotionStore = create(
       // { [databaseId]: { at, title, created, updated } }
       lastSyncs: {},
 
-      status: { checking: true, configured: false, connected: false, workspace: null, error: null },
+      status: { checking: true, needsKey: false, configured: false, connected: false, workspace: null, error: null },
       databases: [],
       databasesTruncated: false,
 
@@ -80,10 +90,31 @@ const useNotionStore = create(
         set({ status: { ...get().status, checking: true, error: null } });
         try {
           const { configured, connected, workspace, error } = await request('/status');
-          set({ status: { checking: false, configured, connected, workspace, error: error || null } });
+          set({ status: { checking: false, needsKey: false, configured, connected, workspace, error: error || null } });
         } catch (err) {
-          set({ status: { checking: false, configured: false, connected: false, workspace: null, error: err.message } });
+          const needsKey = err.code === 'access_key_required';
+          const rejected = needsKey && window.sessionStorage.getItem(ACCESS_KEY_STORAGE);
+          if (rejected) window.sessionStorage.removeItem(ACCESS_KEY_STORAGE);
+          set({
+            status: {
+              checking: false,
+              needsKey,
+              configured: false,
+              connected: false,
+              workspace: null,
+              error: rejected ? `That access key was not accepted. ${err.message}` : err.message
+            }
+          });
         }
+      },
+
+      saveAccessKey: (key) => {
+        if (/^(ntn_|secret_)/.test(key)) {
+          throw new Error('That looks like your Notion token, which belongs only in the .env file. Enter the value of NOTION_ACCESS_KEY.');
+        }
+        if (!/^[\x21-\x7e]+$/.test(key)) throw new Error('An access key has no spaces or special letters. Copy it again from the .env file.');
+        window.sessionStorage.setItem(ACCESS_KEY_STORAGE, key);
+        return get().checkStatus();
       },
 
       loadDatabases: async () => {

@@ -6,6 +6,7 @@ import bodyParser from "body-parser";
 
 import aiRoutes from "./routes/ai.js";
 import notionRoutes from "./routes/notion.js";
+import { ACCESS_KEY_HEADER } from "./middlewares/notionAccess.js";
 import { apiLimiter } from "./utils/rateLimiter.js";
 
 const app = express();
@@ -29,7 +30,7 @@ const corsOptions = {
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', ACCESS_KEY_HEADER],
   optionsSuccessStatus: 200
 };
 

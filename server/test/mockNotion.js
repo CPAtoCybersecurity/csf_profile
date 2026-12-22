@@ -72,6 +72,9 @@ export const createMockNotion = ({ databases }) => {
       return send(200, { ok: true });
     }
 
+    // Port scanners and editors probe new ports; those aren't calls from the app.
+    if (!url.pathname.startsWith("/v1/")) return fail(400, "invalid_request_url");
+
     requests.push({ method: req.method, path: url.pathname, params: url.searchParams, body });
 
     if (req.headers.authorization !== `Bearer ${MOCK_TOKEN}`) return fail(401, "unauthorized");

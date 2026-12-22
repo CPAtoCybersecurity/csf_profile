@@ -195,9 +195,10 @@ The **Notion Import** page (Admin menu) reads a Notion database of CSF subcatego
 
 1. In the [Notion developer portal](https://app.notion.com/developers/connections), create an **internal connection**. You need to be a workspace owner. Give it only the **Read content** capability, plus user information with email addresses if your owners are Notion people.
 2. Copy its API token into `NOTION_TOKEN` in `.env`, and set `REACT_APP_API_URL='http://localhost:4000'`.
-3. In Notion, open the original database (not a linked view), then **•••** → **Add connections** → your connection.
-4. Start the backend with `npm --prefix server install` and `node server/index.js`, and the app with `npm start`.
-5. Open **Notion Import**, choose the database, check the property mapping, and select **Preview changes**. Nothing is saved until you apply.
+3. In the same file, set `NOTION_ACCESS_KEY` to a random password of at least 20 characters. This generates one: `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`. Use a new value, not your Notion token.
+4. In Notion, open the original database (not a linked view), then **•••** → **Add connections** → your connection.
+5. Start the backend with `npm --prefix server install` and `node server/index.js`, and the app with `npm start`.
+6. Open **Notion Import** and enter the access key when asked. The page remembers it until you close the browser tab. Choose the database, check the property mapping, and select **Preview changes**. Nothing is saved until you apply.
 
 What to expect:
 
@@ -205,10 +206,10 @@ What to expect:
 - **Syncing again** updates the same controls. If you edited a value in the app, your edit stays unless you tick the Notion value.
 - **Rows that can't be matched** (no ID, an ID outside CSF 2.0, or the same ID twice) are listed and skipped.
 - **Limits:** 2,000 rows per database, and 25 people or mentions per property.
-- The backend answers Notion requests only from the computer it runs on. See `NOTION_ALLOW_REMOTE` in `.env.example`.
+- **Access:** the backend has no sign-in, so its Notion routes answer only requests that carry the access key. They also refuse requests that are clearly not from the same computer; see `NOTION_ALLOW_REMOTE` in `.env.example`.
 - The desktop app and static hosting have no backend, so the import doesn't work there.
 
-To try it without a Notion account, run `npm --prefix server run mock:notion`, then start the backend with `NOTION_API_BASE_URL=http://localhost:4010 NOTION_TOKEN=mock-token`.
+To try it without a Notion account, run `npm --prefix server run mock:notion`, then start the backend with `NOTION_API_BASE_URL=http://localhost:4010 NOTION_TOKEN=mock-token NOTION_ACCESS_KEY=try-the-notion-import`, and enter `try-the-notion-import` as the access key.
 
 **Recommended: Using a `.env` file (All platforms)**
 
