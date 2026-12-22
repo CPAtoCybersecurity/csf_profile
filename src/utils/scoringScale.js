@@ -169,3 +169,13 @@ export function formatScore(score) {
   if (isNaN(num)) return '0';
   return String(parseFloat(num.toFixed(2)));
 }
+
+const FINISHED_TESTING = new Set(['Submitted', 'Complete']);
+
+/**
+ * Whether an assessment item has a score for a quarter. Quarters start at 0, so
+ * a 0 counts as a score only once testing is submitted or complete.
+ */
+export function isQuarterScored(quarterData) {
+  return Number(quarterData?.actualScore) > 0 || FINISHED_TESTING.has(quarterData?.testingStatus);
+}
