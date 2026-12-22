@@ -25,6 +25,14 @@ const UNSAFE = [
   'https://'
 ];
 
+const WITH_CREDENTIALS = [
+  'https://user:pass@grc.example.com/c/6',
+  'https://user@grc.example.com/c/6',
+  'https://:pass@grc.example.com/c/6',
+  'HTTP://us%65r:p%40ss@grc.example.com/',
+  'https:\\\\user:pass@grc.example.com/c/6'
+];
+
 describe('checkLink', () => {
   test('cleans what was typed', () => {
     expect(checkLink({ subcategoryId: ' pr.aa-05 ', type: 'Controls', title: '  Least \n privilege ', url: ' HTTPS://GRC.example.com/c/6 ', note: ' x ' }).link)
@@ -33,6 +41,14 @@ describe('checkLink', () => {
 
   test.each(UNSAFE)('rejects the URL %p', (url) => {
     expect(checkLink({ ...good, url })).toEqual({ field: 'url', error: expect.stringContaining('https://') });
+  });
+
+  test.each(WITH_CREDENTIALS)('rejects the user name or password in %p', (url) => {
+    expect(checkLink({ ...good, url })).toEqual({ field: 'url', error: 'Remove the user name and password from the URL' });
+  });
+
+  test.each(['https://grc.example.com/@user', 'https://grc.example.com/?owner=a:b@example.com'])('accepts an @ after the host, as in %p', (url) => {
+    expect(checkLink({ ...good, url }).link).toEqual({ ...good, url });
   });
 
   test.each([
@@ -57,7 +73,7 @@ describe('normalizeLinks', () => {
   });
 
   test('drops unsafe, unknown and repeated links, and junk', () => {
-    const bad = UNSAFE.map((url, i) => ({ id: `u${i}`, ...good, url }));
+    const bad = [...UNSAFE, ...WITH_CREDENTIALS].map((url, i) => ({ id: `u${i}`, ...good, url }));
     expect(normalizeLinks([
       ...bad, null, 'junk', 7,
       { id: 'a', ...good },
@@ -115,7 +131,8 @@ describe('parseLinks', () => {
       'PR.AA-05,Test,Other type,https://grc.example.com/c/6',
       'PR.AA-05,Control,Bad,javascript:alert(1)',
       'PR.AA-77,Control,Bad,https://grc.example.com/c/8',
-      'PR.AA-05,Control,Short'
+      'PR.AA-05,Control,Short',
+      'PR.AA-05,Control,Signed in,https://user:pass@grc.example.com/c/9'
     ].join('\n');
     expect(summary(text, [{ id: 'a', ...good }])).toEqual([
       [2, 'ready', null],
@@ -124,7 +141,8 @@ describe('parseLinks', () => {
       [6, 'ready', null],
       [7, 'rejected', expect.stringContaining('https://')],
       [8, 'rejected', 'Not a CSF 2.0 subcategory ID'],
-      [9, 'rejected', 'Enter a URL']
+      [9, 'rejected', 'Enter a URL'],
+      [10, 'rejected', 'Remove the user name and password from the URL']
     ]);
   });
 

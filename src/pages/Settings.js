@@ -66,6 +66,10 @@ import {
   getLastExportDate
 } from '../utils/backupTracking';
 
+// Quarterly profiles belong to a company, so choosing assessments never narrows them.
+const PROFILES_ALWAYS_INCLUDED =
+  "Every company's quarterly profiles are included whichever assessments you choose, with their scores, commentary and links.";
+
 const SECTIONS = [
   { id: 'backup', label: 'Backup and restore' },
   { id: 'frameworks', label: 'Frameworks' },
@@ -373,7 +377,7 @@ const Settings = () => {
       const result = importCompleteDatabase(parsed, DATABASE_STORES);
       toast.success(`Database restored (${result.applied.length} sections). Backup of prior data downloaded.`);
       if (result.droppedLinks > 0) {
-        toast.error(`${result.droppedLinks} ${result.droppedLinks === 1 ? 'link was' : 'links were'} left out: unsafe URL, unknown subcategory, or repeated.`);
+        toast.error(`${result.droppedLinks} ${result.droppedLinks === 1 ? 'link was' : 'links were'} left out: unsafe URL, user name or password in the URL, unknown subcategory, or repeated.`);
       }
     } catch (err) {
       console.error('Database restore error:', err);
@@ -1465,8 +1469,9 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
         }
         description={
           pendingExport === 'complete'
-            ? 'Everything is selected by default, which produces the usual full backup. Narrow it to export a slice instead.'
+            ? 'Everything is selected by default, which produces the usual full backup. Narrow it to export a slice instead. ' + PROFILES_ALWAYS_INCLUDED
             : 'Everything is selected by default. Narrow it to export only the assessments you need.'
+              + (pendingExport === 'shareable' && includePackData ? ` ${PROFILES_ALWAYS_INCLUDED}` : '')
         }
         assessments={assessments}
         onCancel={handleCancelExportPicker}

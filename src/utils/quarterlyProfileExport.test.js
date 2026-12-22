@@ -74,9 +74,10 @@ test('a restore drops unsafe links and says how many', () => {
   file.data.quarterlyProfiles[0].links.push(
     { ...good, id: 'a', url: 'javascript:alert(1)' },
     { ...good, id: 'b', url: 'data:text/html,x' },
+    { ...good, id: 'c', url: 'https://user:pass@grc.example.com/c/9' },
     null
   );
-  expect(restore(file).droppedLinks).toBe(3);
+  expect(restore(file).droppedLinks).toBe(4);
   expect(quarterly().quarterlyProfiles[0].links).toEqual([good]);
 });
 

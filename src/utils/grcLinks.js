@@ -9,7 +9,9 @@
  *
  * URLs are plain web addresses and are never fetched. Unlike the evaluation
  * links in externalLinks.js, an unsafe URL is rejected everywhere, including on
- * restore, instead of being stored and shown as text.
+ * restore, instead of being stored and shown as text. So is a URL carrying a
+ * user name or password, which would end up readable in browser storage and in
+ * every backup.
  */
 import Papa from 'papaparse';
 import { v4 as uuidv4 } from 'uuid';
@@ -43,6 +45,10 @@ const asText = (value) => (typeof value === 'string' ? value.trim() : '');
 const safeUrl = (value) => {
   const url = sanitizeExternalUrl(value);
   return url && url.length <= EXTERNAL_URL_MAX_LENGTH ? url : null;
+};
+const hasCredentials = (url) => {
+  const { username, password } = new URL(url);
+  return Boolean(username || password);
 };
 const identity = ({ subcategoryId, type, url }) => `${subcategoryId} ${type} ${url}`;
 
@@ -83,6 +89,7 @@ export const checkLink = (input) => {
     return { field: 'url', error: `URL is longer than ${EXTERNAL_URL_MAX_LENGTH} characters` };
   }
   if (!url) return { field: 'url', error: 'Use a full web address starting with https:// or http://' };
+  if (hasCredentials(url)) return { field: 'url', error: 'Remove the user name and password from the URL' };
   if (note.length > NOTE_MAX_LENGTH) {
     return { field: 'note', error: `Note is longer than ${NOTE_MAX_LENGTH} characters` };
   }
@@ -95,7 +102,8 @@ export const findDuplicate = (links, link, exceptId = null) =>
 
 /**
  * Links from a backup or any untrusted source. Records without a real
- * subcategory, a known type or a safe web URL are dropped, and so are repeats.
+ * subcategory, a known type or a safe web URL are dropped, and so are repeats and URLs that
+ * carry a user name or password.
  */
 export const normalizeLinks = (value) => {
   const seenIds = new Set();
