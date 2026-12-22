@@ -143,7 +143,11 @@ const useUserStore = create(
 
       // Get user by ID
       getUserById: (id) => {
-        return get().users.find(user => user.id === id);
+        // Select inputs persist ids as strings; demo users keep numeric ids.
+        // Compare as strings so an assignee saved from the Artifacts form
+        // still resolves (issue #357).
+        if (id == null || id === '') return undefined;
+        return get().users.find(user => String(user.id) === String(id));
       },
 
       // Get user by email
