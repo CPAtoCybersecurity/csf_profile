@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Upload,
   Download,
@@ -35,15 +36,17 @@ import useArtifactStore from '../stores/artifactStore';
 import useFindingsStore from '../stores/findingsStore';
 import useMetricsStore from '../stores/metricsStore';
 import useOrgProfileStore from '../stores/orgProfileStore';
-import useInventoryStore from '../stores/inventoryStore';
-import useCommentsStore from '../stores/commentsStore';
-import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
 import OrgProfileWizard from '../components/OrgProfileWizard';
 import AssessmentPicker from '../components/AssessmentPicker';
+import Dialog from '../components/ui/Dialog';
+import FilterGroup from '../components/ui/FilterGroup';
+import PageHeader from '../components/ui/PageHeader';
+import { confirmAction } from '../components/ui/confirm';
 
 // Utils
-import { exportCompleteDatabase, exportAssessmentsJSON, exportShareableDatabase } from '../utils/dataExport';
+import { exportAssessmentsJSON, exportShareableDatabase } from '../utils/dataExport';
 import { importCompleteDatabase, validateDatabaseExport } from '../utils/dataImport';
+import { DATABASE_STORES, backUpDatabase, backUpNow } from '../utils/backup';
 import { sanitizeExternalUrl } from '../utils/externalLinks';
 import { previewPackImport, importPack } from '../utils/packImport';
 import {
@@ -63,7 +66,33 @@ import {
   getLastExportDate
 } from '../utils/backupTracking';
 
+// Quarterly profiles belong to a company, so choosing assessments never narrows them.
+const PROFILES_ALWAYS_INCLUDED =
+  "Every company's quarterly profiles are included whichever assessments you choose, with their scores, commentary and links.";
+
+const SECTIONS = [
+  { id: 'backup', label: 'Backup and restore' },
+  { id: 'frameworks', label: 'Frameworks' },
+  { id: 'organization', label: 'Organization data' },
+  { id: 'csv', label: 'CSV exchange' }
+];
+
+// Links from other pages point at a card; this maps the card to its section.
+const SECTION_ALIASES = { metrics: 'organization' };
+
+const FREQUENCIES = [
+  { days: 1, label: 'Daily' },
+  { days: 7, label: 'Weekly' },
+  { days: 30, label: 'Monthly' },
+  { days: 90, label: 'Quarterly' }
+];
+
 const Settings = () => {
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+  const requested = SECTION_ALIASES[hash.slice(1)] || hash.slice(1);
+  const section = SECTIONS.some(({ id }) => id === requested) ? requested : 'backup';
+
   const frameworks = useFrameworksStore((state) => state.frameworks);
   const addFramework = useFrameworksStore((state) => state.addFramework);
   const updateFramework = useFrameworksStore((state) => state.updateFramework);
@@ -74,7 +103,6 @@ const Settings = () => {
 
   const requirements = useRequirementsStore((state) => state.requirements);
   const importRequirementsCSV = useRequirementsStore((state) => state.importRequirementsCSV);
-  const exportRequirementsCSV = useRequirementsStore((state) => state.exportRequirementsCSV);
   const getRequirementCount = useRequirementsStore((state) => state.getRequirementCount);
 
   const controls = useControlsStore((state) => state.controls);
@@ -82,6 +110,7 @@ const Settings = () => {
 
   // Local state
   const [editingFramework, setEditingFramework] = useState(null);
+  const [, setLastBackup] = useState(getLastExportDate);
   const [backupFrequency, setBackupFrequency] = useState(getBackupReminderFrequency());
   const [showOrgProfileWizard, setShowOrgProfileWizard] = useState(false);
 
@@ -130,31 +159,16 @@ const Settings = () => {
   // pendingExport names which one is waiting on the picker; the picker hands
   // back `null` when every assessment is selected, and null flows straight
   // through the export utils as "no narrowing".
-  const buildExportStores = useCallback(() => ({
-    controlsStore: useControlsStore,
-    assessmentsStore: useAssessmentsStore,
-    requirementsStore: useRequirementsStore,
-    frameworksStore: useFrameworksStore,
-    artifactStore: useArtifactStore,
-    userStore: useUserStore,
-    findingsStore: useFindingsStore,
-    metricsStore: useMetricsStore,
-    orgProfileStore: useOrgProfileStore,
-    inventoryStore: useInventoryStore,
-    commentsStore: useCommentsStore,
-    quarterlyProfileStore: useQuarterlyProfileStore
-  }), []);
-
   const handleCancelExportPicker = useCallback(() => setPendingExport(null), []);
 
-  const runExport = useCallback((kind, assessmentIds) => {
+  const runExport = useCallback(async (kind, assessmentIds) => {
     if (!kind) return;
 
     const scopeNote = assessmentIds ? ` (${assessmentIds.length} selected)` : '';
 
     try {
       if (kind === 'complete') {
-        exportCompleteDatabase(buildExportStores(), { assessmentIds });
+        backUpDatabase({ assessmentIds });
         toast.success(`Complete database exported as JSON${scopeNote}`);
         return;
       }
@@ -167,17 +181,19 @@ const Settings = () => {
 
       // kind === 'shareable'
       if (includePackData) {
-        const confirmed = window.confirm(
-          'Include private pack data in this export?\n\n' +
-          'The file will contain your organization\'s private assessment values and risk entries, ' +
-          'any procedure text tailored from your org profile (org name, crown-jewel references), ' +
-          'and your quarterly profiles (company names, scores and commentary). ' +
-          'Your org profile itself stays excluded either way. ' +
-          'Only do this for a copy you keep to yourself — never for a file you plan to share.'
-        );
+        const confirmed = await confirmAction({
+          title: 'Include private pack data?',
+          message:
+            'The file will contain your organization\'s private assessment values and risk entries, ' +
+            'any procedure text tailored from your org profile (org name, crown-jewel references), ' +
+            'and your quarterly profiles (company names, scores, commentary and links).\n\n' +
+            'Your org profile itself stays excluded either way. ' +
+            'Only do this for a copy you keep to yourself, never for a file you plan to share.',
+          confirmLabel: 'Include and export'
+        });
         if (!confirmed) return;
       }
-      exportShareableDatabase(buildExportStores(), {
+      exportShareableDatabase(DATABASE_STORES, {
         includePrivate: includePackData,
         assessmentIds
       });
@@ -188,7 +204,7 @@ const Settings = () => {
       console.error(`${kind} export error:`, err);
       toast.error('Export failed. Please try again.');
     }
-  }, [includePackData, buildExportStores]);
+  }, [includePackData]);
 
   // With 0 or 1 assessments there is nothing to choose, and a picker whose
   // confirm is disabled at zero-selected would hard-block a brand-new user from
@@ -298,8 +314,12 @@ const Settings = () => {
     }
   }, [metricsPreview]);
 
-  const handleRemoveCatalog = useCallback((catalogSlug) => {
-    if (!window.confirm(`Remove catalogue "${catalogSlug}" and all its metrics from this app?`)) return;
+  const handleRemoveCatalog = useCallback(async (catalogSlug) => {
+    if (!(await confirmAction({
+      title: `Remove catalogue "${catalogSlug}"?`,
+      message: 'All its metrics are removed from this app.',
+      confirmLabel: 'Remove'
+    }))) return;
     useMetricsStore.getState().removeCatalog(catalogSlug);
     toast.success(`Removed catalogue "${catalogSlug}"`);
   }, []);
@@ -323,21 +343,6 @@ const Settings = () => {
 
     try {
       const parsed = JSON.parse(await file.text());
-      const stores = {
-        controlsStore: useControlsStore,
-        assessmentsStore: useAssessmentsStore,
-        requirementsStore: useRequirementsStore,
-        frameworksStore: useFrameworksStore,
-        artifactStore: useArtifactStore,
-        userStore: useUserStore,
-        findingsStore: useFindingsStore,
-        metricsStore: useMetricsStore,
-        orgProfileStore: useOrgProfileStore,
-        inventoryStore: useInventoryStore,
-        commentsStore: useCommentsStore,
-        quarterlyProfileStore: useQuarterlyProfileStore
-      };
-
       const validation = validateDatabaseExport(parsed);
       if (!validation.ok) {
         toast.error(`Restore rejected: ${validation.errors.join(' ')}`);
@@ -355,20 +360,25 @@ const Settings = () => {
       const selection = parsed.metadata?.assessmentSelection;
       const losing = selection ? assessments.length - (validation.counts.assessments ?? 0) : 0;
       const destructionText = losing > 0
-        ? `\n\n⚠ You currently have ${assessments.length} assessment${assessments.length === 1 ? '' : 's'}; ` +
+        ? `\n\nYou currently have ${assessments.length} assessment${assessments.length === 1 ? '' : 's'}; ` +
           `this file has ${validation.counts.assessments}. Restoring it DELETES ${losing} of yours.`
         : '';
-      const confirmed = window.confirm(
-        `RESTORE DATABASE — this REPLACES your current data.\n\n` +
-        `File contains — ${summary}.${warningText}${destructionText}\n\n` +
-        `A backup download of your current data will be ATTEMPTED first ` +
-        `(csf_pre_restore_*.backup.json) — browsers cannot guarantee it lands, ` +
-        `so only continue if you also have a recent export of your own. Continue?`
-      );
+      const confirmed = await confirmAction({
+        title: 'Replace all current data?',
+        message:
+          `The file contains ${summary}.${warningText}${destructionText}\n\n` +
+          `A download of your current data will be attempted first ` +
+          `(csf_pre_restore_*.backup.json). Browsers cannot guarantee it lands, ` +
+          `so only continue if you also have a recent export of your own.`,
+        confirmLabel: 'Restore'
+      });
       if (!confirmed) return;
 
-      const result = importCompleteDatabase(parsed, stores);
+      const result = importCompleteDatabase(parsed, DATABASE_STORES);
       toast.success(`Database restored (${result.applied.length} sections). Backup of prior data downloaded.`);
+      if (result.droppedLinks > 0) {
+        toast.error(`${result.droppedLinks} ${result.droppedLinks === 1 ? 'link was' : 'links were'} left out: unsafe URL, user name or password in the URL, unknown subcategory, or repeated.`);
+      }
     } catch (err) {
       console.error('Database restore error:', err);
       toast.error(err.message || 'Restore failed. Please verify the file and try again.');
@@ -479,7 +489,7 @@ const Settings = () => {
     e.target.value = '';
   }, [frameworks, addFramework, importRequirementsCSV, markFrameworkImported]);
 
-  const handleDeleteFramework = useCallback((frameworkId) => {
+  const handleDeleteFramework = useCallback(async (frameworkId) => {
     const framework = frameworks.find(f => f.id === frameworkId);
     const stats = getFrameworkStats(frameworkId);
 
@@ -488,7 +498,7 @@ const Settings = () => {
       return;
     }
 
-    if (window.confirm(`Delete framework "${framework?.name}"?`)) {
+    if (await confirmAction({ title: `Delete framework "${framework?.name}"?`, message: 'This cannot be undone.' })) {
       deleteFramework(frameworkId);
       toast.success('Framework deleted');
     }
@@ -579,190 +589,180 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
   }, []);
 
   return (
-    <div className="p-6 min-h-full" style={{ background: 'var(--bg-primary)' }}>
-      <div className="max-w-4xl">
-        {/* Page header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold mb-1">Settings</h1>
-          <p className="settings-section-desc" style={{ fontSize: '13px' }}>
-            Manage backups, your data, and the NIST CSF 2.0 framework for this workspace.
-          </p>
+    <div className="page page-narrow">
+        <PageHeader title="Settings" description="Backups, frameworks and data for this workspace." />
+        <div className="mb-4">
+          <FilterGroup
+            label="Settings sections"
+            options={SECTIONS}
+            value={section}
+            onChange={(id) => navigate({ hash: id })}
+          />
         </div>
 
-        {/* Experimental Notice for CSV Import/Export */}
-        <div className="callout callout-warning flex items-start gap-3 mb-6">
-          <AlertCircle size={18} style={{ color: '#c97b00', flexShrink: 0, marginTop: '1px' }} />
-          <div>
-            <p className="settings-section-title" style={{ fontSize: '12px' }}>Experimental Features</p>
-            <p className="settings-section-desc">
-              The CSV import/export features are experimental. Data formats and functionality
-              may change. Feedback welcome from the community!
-            </p>
-          </div>
-        </div>
+        {section === 'backup' && (
+          <div className="space-y-6">
+            <div className="card">
+              <div className="card-header flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Shield size={16} style={{ color: 'var(--accent)' }} />
+                  <h2 className="settings-section-title">Backup</h2>
+                </div>
+                <button type="button" onClick={() => { if (backUpNow()) setLastBackup(getLastExportDate()); }} className="btn-terminal btn-terminal-primary">
+                  <Download size={14} />
+                  Back up now
+                </button>
+              </div>
+              <p className="settings-section-desc">
+                Last backup: <strong>{getTimeSinceLastExport()}</strong>
+                {getLastExportDate() && ` (${getLastExportDate().toLocaleString()})`}
+              </p>
+              <div className="callout callout-warning flex items-start gap-3 mt-4">
+                <AlertCircle style={{ color: 'var(--terminal-amber)', flexShrink: 0, marginTop: '2px' }} size={18} />
+                <p className="settings-section-desc">
+                  Your data is stored only in this browser. Clearing site data, resetting the browser
+                  or running a cleanup tool deletes it, and the only way back is a backup file.
+                </p>
+              </div>
+              <p className="settings-section-desc mt-4">
+                <strong>What a backup includes:</strong> quarterly profiles with their commentary and links,
+                assessments ({assessments.length}), controls ({controls.length}), requirements ({requirements.length}),
+                frameworks, findings, artifacts, users, systems, metrics, comments and your organization profile.
+              </p>
+              <p className="settings-section-desc mt-2">
+                <strong>What it leaves out:</strong> the change history, which you can export to CSV from
+                the History page, and settings such as the theme and AI provider.
+              </p>
+              <p className="settings-section-desc mt-2">
+                Keep backups in more than one place. They are not encrypted, so store them somewhere private.
+              </p>
+              <fieldset className="mt-4">
+                <legend className="settings-section-title">Remind me to back up</legend>
+                <div className="flex flex-wrap items-center gap-4">
+                  {FREQUENCIES.map(({ days, label }) => (
+                    <label key={days} className="flex items-center gap-2 cursor-pointer text-sm">
+                      <input
+                        type="radio"
+                        name="backupFrequency"
+                        value={days}
+                        checked={backupFrequency === days}
+                        onChange={() => handleBackupFrequencyChange(days)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
 
-        <div className="space-y-6">
-          {/* Backup & Data Persistence Settings */}
+          {/* Data Export */}
           <div className="card">
             <div className="card-header flex items-center gap-2">
-              <Shield size={16} style={{ color: 'var(--accent)' }} />
-              <h2 className="settings-section-title">Backup &amp; Data Persistence</h2>
-            </div>
-            <div className="space-y-4">
-              {/* Data Storage Warning */}
-              <div className="callout callout-warning flex items-start gap-3">
-                <AlertCircle style={{ color: '#c97b00', flexShrink: 0, marginTop: '2px' }} size={18} />
-                <div>
-                  <h3 className="settings-section-title" style={{ fontSize: '12px' }}>Important: Local Data Storage</h3>
-                  <p className="settings-section-desc mb-2">
-                    All assessment data is stored in your browser's local storage. This data can be lost if you:
-                  </p>
-                  <ul className="settings-section-desc list-disc list-inside space-y-1 mb-2">
-                    <li>Clear your browser cache or site data</li>
-                    <li>Uninstall or reset your browser</li>
-                    <li>Use browser cleanup utilities</li>
-                    <li>Reach browser storage limits</li>
-                  </ul>
-                  <p className="settings-section-desc" style={{ fontWeight: 600 }}>
-                    Always export your data regularly to prevent data loss.
-                  </p>
-                </div>
-              </div>
-
-              {/* Last Backup Info */}
-              <div className="border-t dark:border-gray-700 pt-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div>
-                    <h3 className="font-semibold text-gray-900 dark:text-white mb-1">Last Backup</h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                      Last export: <strong>{getTimeSinceLastExport()}</strong>
-                    </p>
-                    {getLastExportDate() && (
-                      <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                        {getLastExportDate().toLocaleString()}
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <button
-                      onClick={() => {
-                        exportRequirementsCSV();
-                        toast.success('Data exported successfully!');
-                      }}
-                      className="btn-terminal"
-                    >
-                      <Download size={14} />
-                      Export Data Now
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Backup Reminder Frequency */}
-              <div className="border-t dark:border-gray-700 pt-4">
-                <h3 className="font-semibold text-gray-900 dark:text-white mb-3">Backup Reminder Frequency</h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                  Configure how often you'd like to be reminded to export your data.
-                </p>
-                <div className="flex flex-wrap items-center gap-4">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="backupFrequency"
-                      value="1"
-                      checked={backupFrequency === 1}
-                      onChange={() => handleBackupFrequencyChange(1)}
-                      className="text-blue-600 dark:text-blue-500 cursor-pointer"
-                    />
-                    <span className="text-sm dark:text-gray-300">Daily</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="backupFrequency"
-                      value="7"
-                      checked={backupFrequency === 7}
-                      onChange={() => handleBackupFrequencyChange(7)}
-                      className="text-blue-600 dark:text-blue-500 cursor-pointer"
-                    />
-                    <span className="text-sm dark:text-gray-300">Weekly</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="backupFrequency"
-                      value="30"
-                      checked={backupFrequency === 30}
-                      onChange={() => handleBackupFrequencyChange(30)}
-                      className="text-blue-600 dark:text-blue-500 cursor-pointer"
-                    />
-                    <span className="text-sm dark:text-gray-300">Monthly</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="backupFrequency"
-                      value="90"
-                      checked={backupFrequency === 90}
-                      onChange={() => handleBackupFrequencyChange(90)}
-                      className="text-blue-600 dark:text-blue-500 cursor-pointer"
-                    />
-                    <span className="text-sm dark:text-gray-300">Quarterly</span>
-                  </label>
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-500 mt-3">
-                  Current setting: Remind me every <strong>{backupFrequency} day{backupFrequency !== 1 ? 's' : ''}</strong>
-                </p>
-              </div>
-
-              {/* Best Practices */}
-              <div className="border-t dark:border-gray-700 pt-4">
-                <h3 className="font-semibold text-gray-900 dark:text-white mb-3">Best Practices</h3>
-                <ul className="text-sm text-gray-700 dark:text-gray-300 space-y-2">
-                  <li className="flex items-start gap-2">
-                    <span className="text-green-600 mt-0.5">✓</span>
-                    <span>Export data at the end of each work session</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-green-600 mt-0.5">✓</span>
-                    <span>Store exported CSV files in multiple locations (cloud storage, external drive)</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-green-600 mt-0.5">✓</span>
-                    <span>Use descriptive filenames with dates</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-green-600 mt-0.5">✓</span>
-                    <span>Test your backups by importing them periodically</span>
-                  </li>
-                </ul>
+              <Download size={16} style={{ color: 'var(--accent)' }} />
+              <div>
+                <h2 className="settings-section-title">Other exports</h2>
+                <p className="settings-section-desc">JSON files for backup, sharing or analysis</p>
               </div>
             </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                className="btn-terminal"
+                onClick={() => startExport('complete')}
+              >
+                <Download size={14} />
+                Complete Database
+              </button>
+              <button
+                className="btn-terminal"
+                onClick={() => startExport('assessments')}
+              >
+                <Download size={14} />
+                Assessments Only
+              </button>
+              <button
+                className="btn-terminal"
+                onClick={() => startExport('shareable')}
+              >
+                <Download size={14} />
+                Shareable Copy
+              </button>
+            </div>
+            <p className="settings-section-desc mt-3">
+              <strong>Complete Database:</strong> The full backup described above, in one JSON file (csf_assessment_YYYY-MM-DD.json). Restore accepts this file.
+            </p>
+            <p className="settings-section-desc mt-2">
+              <strong>Assessments Only:</strong> Exports assessment observations and scores with enhanced readability (assessments_YYYY-MM-DD.json)
+            </p>
+            <p className="settings-section-desc mt-2">
+              <strong>Shareable Copy:</strong> Same as Complete Database but excludes private data-pack records by default (csf_share_YYYY-MM-DD.json) — safe for demos and sharing
+            </p>
+            <p className="settings-section-desc mt-2">
+              <strong>Choosing assessments:</strong> every button above opens a picker with all
+              assessments selected. Leave it as-is for the usual full export, or narrow it to
+              export a slice. A slice drops the findings and evidence artifacts belonging to the
+              assessments you left out, and its filename is marked <code>_subset</code> so it is
+              never mistaken for a full backup at restore time.
+            </p>
+            <label className="flex items-center gap-2 settings-section-desc mt-2" style={{ cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={includePackData}
+                onChange={(e) => setIncludePackData(e.target.checked)}
+              />
+              Include private pack data in the shareable copy (asks for confirmation)
+            </label>
           </div>
 
-          {/* Framework Management */}
+          {/* Database Restore — destructive, visually distinct from export */}
+          <div className="card">
+            <div className="card-header flex items-center gap-2">
+              <RotateCcw size={16} style={{ color: 'var(--accent)' }} />
+              <div>
+                <h2 className="settings-section-title">Restore from a backup</h2>
+                <p className="settings-section-desc">
+                  Replaces ALL current data with the contents of a Complete Database export. A backup of your current data downloads automatically before anything is replaced.
+                </p>
+              </div>
+            </div>
+            <button
+              className="btn-terminal"
+              onClick={() => restoreImportRef.current?.click()}
+            >
+              <Upload size={14} />
+              Choose a backup file
+            </button>
+            <p className="settings-section-desc mt-3">
+              Accepts csf_assessment_*.json files. This is a full replace, not a merge.
+            </p>
+          </div>
+          </div>
+        )}
+        {section === 'frameworks' && (
+          <div className="space-y-6">
+          {/* Frameworks */}
           <div className="card">
             <div className="card-header flex items-center gap-2">
               <Layers size={16} style={{ color: 'var(--accent)' }} />
-              <h2 className="settings-section-title">Framework Management</h2>
+              <h2 className="settings-section-title">Frameworks</h2>
             </div>
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <div className="overflow-x-auto">
+            <table className="table-professional">
+              <thead>
                 <tr>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500">Framework</th>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500">Version</th>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500">Source</th>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500">Requirements</th>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500">Status</th>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500">Actions</th>
+                  <th scope="col">Framework</th>
+                  <th scope="col">Version</th>
+                  <th scope="col">Source</th>
+                  <th scope="col">Requirements</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200">
+              <tbody>
                 {frameworks.map(framework => {
                   const stats = getFrameworkStats(framework.id);
                   return (
                     <tr key={framework.id} className={!framework.enabled ? 'bg-gray-50 opacity-60' : ''}>
-                      <td className="p-3">
+                      <td>
                         <div className="flex items-center gap-3">
                           <FrameworkBadge frameworkId={framework.id} showName />
                           {framework.isDefault && (
@@ -771,8 +771,8 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                         </div>
                         <p className="text-xs text-gray-500 mt-1">{framework.description}</p>
                       </td>
-                      <td className="p-3 text-sm">{framework.version}</td>
-                      <td className="p-3 text-sm">
+                      <td>{framework.version}</td>
+                      <td>
                         {sanitizeExternalUrl(framework.sourceUrl) ? (
                           <a
                             href={sanitizeExternalUrl(framework.sourceUrl)}
@@ -787,14 +787,14 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                           <span className="text-gray-600">{framework.source || '-'}</span>
                         )}
                       </td>
-                      <td className="p-3 text-sm">
+                      <td>
                         {stats.reqCount > 0 ? (
                           <span className="text-green-600 font-medium">{stats.reqCount}</span>
                         ) : (
                           <span className="text-gray-400">No data</span>
                         )}
                       </td>
-                      <td className="p-3 text-sm">
+                      <td>
                         {framework.comingSoon ? (
                           <span className="badge badge-warning">
                             <Clock size={12} />
@@ -812,12 +812,13 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                           </span>
                         )}
                       </td>
-                      <td className="p-3">
+                      <td>
                         <div className="flex items-center gap-2">
                           <button
                             className="btn-icon"
                             onClick={() => handleImportClick(framework.id)}
                             title="Import requirements CSV"
+                            aria-label={`Import requirements CSV: ${framework.name}`}
                           >
                             <Upload size={15} />
                           </button>
@@ -832,6 +833,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                             className="btn-icon"
                             onClick={() => setEditingFramework({ ...framework })}
                             title="Edit framework"
+                            aria-label={`Edit framework: ${framework.name}`}
                           >
                             <Edit size={15} />
                           </button>
@@ -840,6 +842,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                               className="btn-icon btn-icon-danger"
                               onClick={() => handleDeleteFramework(framework.id)}
                               title="Delete framework"
+                            aria-label={`Delete framework: ${framework.name}`}
                             >
                               <Trash2 size={15} />
                             </button>
@@ -851,14 +854,15 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                 })}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Import New Framework — bring your own framework */}
           <div className="card">
-            <div className="card-header flex items-center justify-between gap-2">
+            <div className="card-header flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Upload size={16} style={{ color: 'var(--accent)' }} />
-                <h3 className="settings-section-title">Import Your Own Framework</h3>
+                <h2 className="settings-section-title">Import your own framework</h2>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -889,95 +893,17 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
               The FRAMEWORK column should match a framework ID (e.g., nist-csf-2.0, soc2-2017, iso27001-2022).
             </p>
           </div>
-
-          {/* Data Export */}
-          <div className="card">
-            <div className="card-header flex items-center gap-2">
-              <Download size={16} style={{ color: 'var(--accent)' }} />
-              <div>
-                <h3 className="settings-section-title">Data Export</h3>
-                <p className="settings-section-desc">Export your assessment data in JSON format for backup, integration, or analysis</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                className="btn-terminal"
-                onClick={() => startExport('complete')}
-              >
-                <Download size={14} />
-                Complete Database
-              </button>
-              <button
-                className="btn-terminal"
-                onClick={() => startExport('assessments')}
-              >
-                <Download size={14} />
-                Assessments Only
-              </button>
-              <button
-                className="btn-terminal"
-                onClick={() => startExport('shareable')}
-              >
-                <Download size={14} />
-                Shareable Copy
-              </button>
-            </div>
-            <p className="settings-section-desc mt-3">
-              <strong>Complete Database:</strong> Exports all controls, assessments, requirements, frameworks, artifacts, findings, and user data in a single JSON file (csf_assessment_YYYY-MM-DD.json)
-            </p>
-            <p className="settings-section-desc mt-2">
-              <strong>Assessments Only:</strong> Exports assessment observations and scores with enhanced readability (assessments_YYYY-MM-DD.json)
-            </p>
-            <p className="settings-section-desc mt-2">
-              <strong>Shareable Copy:</strong> Same as Complete Database but excludes private data-pack records by default (csf_share_YYYY-MM-DD.json) — safe for demos and sharing
-            </p>
-            <p className="settings-section-desc mt-2">
-              <strong>Choosing assessments:</strong> every button above opens a picker with all
-              assessments selected. Leave it as-is for the usual full export, or narrow it to
-              export a slice. A slice drops the findings and evidence artifacts belonging to the
-              assessments you left out, and its filename is marked <code>_subset</code> so it is
-              never mistaken for a full backup at restore time.
-            </p>
-            <label className="flex items-center gap-2 settings-section-desc mt-2" style={{ cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={includePackData}
-                onChange={(e) => setIncludePackData(e.target.checked)}
-              />
-              Include private pack data in the shareable copy (asks for confirmation)
-            </label>
           </div>
-
-          {/* Database Restore — destructive, visually distinct from export */}
-          <div className="card" style={{ borderLeftWidth: '3px', borderLeftColor: 'var(--terminal-red)' }}>
-            <div className="card-header flex items-center gap-2">
-              <RotateCcw size={16} style={{ color: 'var(--terminal-red)' }} />
-              <div>
-                <h3 className="settings-section-title">Restore From Backup</h3>
-                <p className="settings-section-desc">
-                  Replaces ALL current data with the contents of a Complete Database export. A backup of your current data downloads automatically before anything is replaced.
-                </p>
-              </div>
-            </div>
-            <button
-              className="btn-terminal btn-terminal-danger"
-              onClick={() => restoreImportRef.current?.click()}
-            >
-              <Upload size={14} />
-              Restore Complete Database
-            </button>
-            <p className="settings-section-desc mt-3">
-              Accepts csf_assessment_*.json files created by Export Complete Database. This is a full replace, not a merge.
-            </p>
-          </div>
-
+        )}
+        {section === 'organization' && (
+          <div className="space-y-6">
           {/* Organization profile — optional tailoring input; the most sensitive
               record in the app (crown jewels + tooling). Never in share exports. */}
           <div className="card">
             <div className="card-header flex items-center gap-2">
               <Building2 size={16} style={{ color: 'var(--accent)' }} />
               <div>
-                <h3 className="settings-section-title">Organization Profile (optional)</h3>
+                <h2 className="settings-section-title">Organization Profile (optional)</h2>
                 <p className="settings-section-desc">
                   Business type, size, key systems, security tools, and crown jewels — used to tailor
                   community test procedures to your environment. Every question is skippable.
@@ -993,10 +919,13 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
               </button>
               {orgProfileSet && (
                 <button
-                  className="text-sm hover:underline"
-                  style={{ color: 'var(--text-muted)' }}
-                  onClick={() => {
-                    if (window.confirm('Clear the organization profile from this browser? Tailored text already in assessments is not changed.')) {
+                  className="btn-terminal"
+                  onClick={async () => {
+                    if (await confirmAction({
+                      title: 'Clear the organization profile?',
+                      message: 'It is removed from this browser. Tailored text already in assessments is not changed.',
+                      confirmLabel: 'Clear profile'
+                    })) {
                       clearOrgProfile();
                       toast.success('Organization profile cleared');
                     }
@@ -1032,7 +961,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
             <div className="card-header flex items-center gap-2">
               <Database size={16} style={{ color: 'var(--accent)' }} />
               <div>
-                <h3 className="settings-section-title">Private Data Pack</h3>
+                <h2 className="settings-section-title">Private Data Pack</h2>
                 <p className="settings-section-desc">
                   Load your organization's private assessment values and risk entries from a local pack file.
                   Additive: it creates a pack-owned assessment and never touches data you entered by hand.
@@ -1055,11 +984,11 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
           </div>
 
           {/* Metrics catalogue — bring your own KPIs/KRIs as a local CSV; additive like the pack card */}
-          <div className="card">
+          <div className="card" id="metrics">
             <div className="card-header flex items-center gap-2">
               <Gauge size={16} style={{ color: 'var(--accent)' }} />
               <div>
-                <h3 className="settings-section-title">Metrics Catalogue (CSV)</h3>
+                <h2 className="settings-section-title">Metrics Catalogue (CSV)</h2>
                 <p className="settings-section-desc">
                   Bring your own KPIs, KRIs, and metrics mapped to CSF subcategories. The app ships
                   no metric content — your catalogue is a separate local file that stays on this machine.
@@ -1084,7 +1013,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
             {metricsCatalogs.length > 0 && (
               <div className="mt-3 pt-3 space-y-2" style={{ borderTop: '1px solid var(--border-color)' }}>
                 {metricsCatalogs.map((cat) => (
-                  <div key={cat.catalogSlug} className="flex items-center justify-between text-sm">
+                  <div key={cat.catalogSlug} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <div className="min-w-0" style={{ color: 'var(--text-secondary)' }}>
                       <span className="font-mono font-medium">{cat.catalogSlug}</span>
                       <span style={{ color: 'var(--text-muted)' }}> — {cat.count} metrics
@@ -1093,15 +1022,13 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         className="btn-terminal"
-                        style={{ fontSize: '10px', padding: '2px 8px' }}
                         onClick={() => handleExportCatalog(cat.catalogSlug)}
                       >
                         <Download size={12} />
                         CSV
                       </button>
                       <button
-                        className="btn-terminal btn-terminal-danger"
-                        style={{ fontSize: '10px', padding: '2px 8px' }}
+                        className="btn-terminal"
                         onClick={() => handleRemoveCatalog(cat.catalogSlug)}
                       >
                         <Trash2 size={12} />
@@ -1113,20 +1040,27 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
               </div>
             )}
           </div>
+          </div>
+        )}
+        {section === 'csv' && (
+          <div className="space-y-6">
+            <p className="settings-section-desc">
+              CSV import and export are experimental, so formats may change.
+            </p>
 
           {/* CSV Import / Export */}
           <div className="card">
             <div className="card-header flex items-center gap-2">
               <Cloud size={16} style={{ color: 'var(--accent)' }} />
               <div>
-                <h3 className="settings-section-title">CSV Import / Export</h3>
+                <h2 className="settings-section-title">CSV Import / Export</h2>
                 <p className="settings-section-desc">Export and import records as CSV (Jira/Confluence-compatible format)</p>
               </div>
             </div>
 
             {/* Control Evaluations for Jira EVAL */}
             <div className="mb-4">
-              <h4 className="settings-section-title mb-2" style={{ fontSize: '11px' }}>Control Evaluations (Jira EVAL Project)</h4>
+              <h3 className="settings-section-title mb-2" style={{ fontSize: '13px' }}>Control Evaluations (Jira EVAL Project)</h3>
               <div className="flex flex-wrap gap-2">
                 <button
                   className="btn-terminal"
@@ -1148,7 +1082,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                   Export for Jira
                 </button>
                 <button
-                  className="btn-terminal btn-terminal-success"
+                  className="btn-terminal"
                   onClick={() => assessmentsImportRef.current?.click()}
                 >
                   <Upload size={14} />
@@ -1165,7 +1099,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
 
             {/* Requirements for Confluence */}
             <div className="mb-4 pt-3" style={{ borderTop: '1px solid var(--border-color)' }}>
-              <h4 className="settings-section-title mb-2" style={{ fontSize: '11px' }}>Requirements (Confluence Database)</h4>
+              <h3 className="settings-section-title mb-2" style={{ fontSize: '13px' }}>Requirements (Confluence Database)</h3>
               <div className="flex flex-wrap gap-2">
                 <button
                   className="btn-terminal"
@@ -1194,7 +1128,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
 
             {/* Findings for Jira FND */}
             <div className="mb-4 pt-3" style={{ borderTop: '1px solid var(--border-color)' }}>
-              <h4 className="settings-section-title mb-2" style={{ fontSize: '11px' }}>Findings (Jira FND Project)</h4>
+              <h3 className="settings-section-title mb-2" style={{ fontSize: '13px' }}>Findings (Jira FND Project)</h3>
               <div className="flex flex-wrap gap-2">
                 <button
                   className="btn-terminal"
@@ -1212,7 +1146,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                   Export for Jira
                 </button>
                 <button
-                  className="btn-terminal btn-terminal-success"
+                  className="btn-terminal"
                   onClick={() => findingsImportRef.current?.click()}
                 >
                   <Upload size={14} />
@@ -1229,7 +1163,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
 
             {/* Artifacts for Jira AR */}
             <div className="pt-3" style={{ borderTop: '1px solid var(--border-color)' }}>
-              <h4 className="settings-section-title mb-2" style={{ fontSize: '11px' }}>Artifacts (Jira AR Project)</h4>
+              <h3 className="settings-section-title mb-2" style={{ fontSize: '13px' }}>Artifacts (Jira AR Project)</h3>
               <div className="flex flex-wrap gap-2">
                 <button
                   className="btn-terminal"
@@ -1247,7 +1181,7 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                   Export for Jira
                 </button>
                 <button
-                  className="btn-terminal btn-terminal-success"
+                  className="btn-terminal"
                   onClick={() => artifactsImportRef.current?.click()}
                 >
                   <Upload size={14} />
@@ -1263,28 +1197,12 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
             </div>
           </div>
 
-          {/* Stats */}
-          <div className="grid grid-cols-3 gap-4">
-            <div className="card">
-              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Total Requirements</p>
-              <p className="text-2xl font-bold" style={{ color: 'var(--accent)' }}>{requirements.length}</p>
-            </div>
-            <div className="card">
-              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Total Controls</p>
-              <p className="text-2xl font-bold" style={{ color: 'var(--accent)' }}>{controls.length}</p>
-            </div>
-            <div className="card">
-              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Total Assessments</p>
-              <p className="text-2xl font-bold" style={{ color: 'var(--accent)' }}>{assessments.length}</p>
-            </div>
-          </div>
-
           {/* Case Study Materials */}
           <div className="card">
-            <div className="card-header flex items-center justify-between gap-2">
+            <div className="card-header flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <FileText size={16} style={{ color: 'var(--accent)' }} />
-                <h3 className="settings-section-title">Alma Security Case Study Materials</h3>
+                <h2 className="settings-section-title">Alma Security Case Study Materials</h2>
               </div>
               <a
                 href="https://github.com/CPAtoCybersecurity/csf_profile/tree/main/ASSESSMENT_CATALOG"
@@ -1304,8 +1222,8 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
               <p><strong>CSV Exports:</strong> Pre-loaded Alma Security controls and Q1 assessment data for import/export practice</p>
             </div>
           </div>
-        </div>
-      </div>
+          </div>
+        )}
 
       {/* Hidden file inputs */}
       <input
@@ -1368,13 +1286,8 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
 
       {/* Pack Import Preview Modal — shows exactly what will happen before any write */}
       {packPreview && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="w-full max-w-md" style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)' }}>
-            <div className="p-6">
-              <h3 className="text-lg font-medium text-gray-900">Import data pack</h3>
-              <p className="text-sm text-gray-600 mt-1">
-                {packPreview.preview.orgName} — pack "{packPreview.preview.slug}" version {String(packPreview.preview.packVersion)}
-              </p>
+        <Dialog title="Import data pack" description={`${packPreview.preview.orgName}, pack "${packPreview.preview.slug}", version ${packPreview.preview.packVersion}`} onClose={() => setPackPreview(null)}>
+            <div className="dialog-body">
               <ul className="mt-4 space-y-2 text-sm text-gray-700 list-disc list-inside">
                 <li>
                   {packPreview.preview.willReplace
@@ -1411,35 +1324,18 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                   Importing now discards those local edits.
                 </p>
               )}
-              <div className="flex justify-end gap-3 mt-6">
-                <button
-                  className="text-sm px-4 py-2 rounded border border-gray-300 text-gray-700 hover:bg-gray-50"
-                  onClick={() => setPackPreview(null)}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="btn-terminal"
-                  style={{ padding: '6px 12px' }}
-                  onClick={handleConfirmPackImport}
-                >
-                  Import Pack
-                </button>
-              </div>
             </div>
-          </div>
-        </div>
+            <div className="dialog-footer">
+              <button type="button" className="btn-terminal" onClick={() => setPackPreview(null)}>Cancel</button>
+              <button type="button" className="btn-terminal btn-terminal-primary" onClick={handleConfirmPackImport}>Import Pack</button>
+            </div>
+        </Dialog>
       )}
 
       {/* Metrics Catalogue Preview Modal — shows exactly what will happen before any write */}
       {metricsPreview && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="w-full max-w-md" style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)' }}>
-            <div className="p-6">
-              <h3 className="text-lg font-medium text-gray-900">Import metrics catalogue</h3>
-              <p className="text-sm text-gray-600 mt-1">
-                Catalogue "{metricsPreview.preview.catalogSlug}" — {metricsPreview.preview.total} metrics
-              </p>
+        <Dialog title="Import metrics catalogue" description={`Catalogue "${metricsPreview.preview.catalogSlug}", ${metricsPreview.preview.total} metrics`} onClose={() => setMetricsPreview(null)}>
+            <div className="dialog-body">
               <ul className="mt-4 space-y-2 text-sm text-gray-700 list-disc list-inside">
                 <li>
                   {metricsPreview.preview.countsByType.KPI} KPI, {metricsPreview.preview.countsByType.KRI} KRI,{' '}
@@ -1470,83 +1366,65 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
                   <li key={w} className="text-amber-700">{w}</li>
                 ))}
               </ul>
-              <div className="flex justify-end gap-3 mt-6">
-                <button
-                  className="text-sm px-4 py-2 rounded border border-gray-300 text-gray-700 hover:bg-gray-50"
-                  onClick={() => setMetricsPreview(null)}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="btn-terminal"
-                  style={{ padding: '6px 12px' }}
-                  onClick={handleConfirmMetricsImport}
-                >
-                  Import Catalogue
-                </button>
-              </div>
             </div>
-          </div>
-        </div>
+            <div className="dialog-footer">
+              <button type="button" className="btn-terminal" onClick={() => setMetricsPreview(null)}>Cancel</button>
+              <button type="button" className="btn-terminal btn-terminal-primary" onClick={handleConfirmMetricsImport}>Import Catalogue</button>
+            </div>
+        </Dialog>
       )}
 
       {/* Edit Framework Modal */}
       {editingFramework && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="w-full max-w-md" style={{ background: 'var(--bg-primary)', border: '1px solid var(--border-color)' }}>
-            <div className="p-4 border-b flex items-center justify-between">
-              <h3 className="text-lg font-bold">Edit Framework</h3>
-              <button
-                className="text-gray-500 hover:text-gray-700"
-                onClick={() => setEditingFramework(null)}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="p-4 space-y-4">
+        <Dialog title="Edit framework" onClose={() => setEditingFramework(null)}>
+            <div className="dialog-body">
               <div>
-                <label className="block text-sm font-medium text-gray-700">Framework Name</label>
+                <label className="form-label" htmlFor="framework-name">Framework Name</label>
                 <input
+                  id="framework-name"
                   type="text"
-                  className="mt-1 w-full p-2 border rounded"
+                  className="field w-full"
                   value={editingFramework.name}
                   onChange={(e) => setEditingFramework(prev => ({ ...prev, name: e.target.value }))}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">Short Name</label>
+                <label className="form-label" htmlFor="framework-short">Short Name</label>
                 <input
+                  id="framework-short"
                   type="text"
-                  className="mt-1 w-full p-2 border rounded"
+                  className="field w-full"
                   value={editingFramework.shortName}
                   onChange={(e) => setEditingFramework(prev => ({ ...prev, shortName: e.target.value }))}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">Version</label>
+                <label className="form-label" htmlFor="framework-version">Version</label>
                 <input
+                  id="framework-version"
                   type="text"
-                  className="mt-1 w-full p-2 border rounded"
+                  className="field w-full"
                   value={editingFramework.version}
                   onChange={(e) => setEditingFramework(prev => ({ ...prev, version: e.target.value }))}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">Description</label>
+                <label className="form-label" htmlFor="framework-description">Description</label>
                 <textarea
-                  className="mt-1 w-full p-2 border rounded h-20"
+                  id="framework-description"
+                  className="field w-full h-20"
                   value={editingFramework.description}
                   onChange={(e) => setEditingFramework(prev => ({ ...prev, description: e.target.value }))}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">Badge Color</label>
+                <label className="form-label" htmlFor="framework-color">Badge Color</label>
                 <input
+                  id="framework-color"
                   type="color"
                   className="mt-1 w-full h-10 border rounded cursor-pointer"
                   value={editingFramework.color}
@@ -1571,23 +1449,11 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
               </div>
             </div>
 
-            <div className="p-4 border-t flex justify-end gap-2">
-              <button
-                className="px-4 py-2 text-gray-600 hover:text-gray-800"
-                onClick={() => setEditingFramework(null)}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn-terminal"
-                style={{ padding: '6px 12px' }}
-                onClick={handleUpdateFramework}
-              >
-                Save Changes
-              </button>
+            <div className="dialog-footer">
+              <button type="button" className="btn-terminal" onClick={() => setEditingFramework(null)}>Cancel</button>
+              <button type="button" className="btn-terminal btn-terminal-primary" onClick={handleUpdateFramework}>Save Changes</button>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
 
       {showOrgProfileWizard && (
@@ -1603,8 +1469,9 @@ nist-csf-2.0,RECOVER (RC),Incident Recovery Plan Execution (RC.RP),RC.RP-01,The 
         }
         description={
           pendingExport === 'complete'
-            ? 'Everything is selected by default, which produces the usual full backup. Narrow it to export a slice instead.'
+            ? 'Everything is selected by default, which produces the usual full backup. Narrow it to export a slice instead. ' + PROFILES_ALWAYS_INCLUDED
             : 'Everything is selected by default. Narrow it to export only the assessments you need.'
+              + (pendingExport === 'shareable' && includePackData ? ` ${PROFILES_ALWAYS_INCLUDED}` : '')
         }
         assessments={assessments}
         onCancel={handleCancelExportPicker}

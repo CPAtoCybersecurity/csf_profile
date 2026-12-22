@@ -620,8 +620,8 @@ describe('PR-5: platform references on the restore path (format 5)', () => {
     ]
   });
 
-  test('the export format is 8 — quarterlyProfiles section joins the envelope', () => {
-    expect(EXPORT_FORMAT_VERSION).toBe(8);
+  test('the export format is 9 — quarterly profiles carry links', () => {
+    expect(EXPORT_FORMAT_VERSION).toBe(9);
   });
 
   test('a format-5 backup carrying references restores them VERBATIM (never dropped, never crashes)', () => {
@@ -653,8 +653,8 @@ describe('PR-5: platform references on the restore path (format 5)', () => {
     expect(out).toContain(REF.contentHash);
   });
 
-  test('a file from a newer format (9) is still rejected with the newer-version message', () => {
-    const result = validateDatabaseExport({ formatVersion: 9, data: { users: [] } });
+  test('a file from a newer format (10) is still rejected with the newer-version message', () => {
+    const result = validateDatabaseExport({ formatVersion: 10, data: { users: [] } });
     expect(result.ok).toBe(false);
     expect(result.errors.join(' ')).toMatch(/newer version/i);
   });

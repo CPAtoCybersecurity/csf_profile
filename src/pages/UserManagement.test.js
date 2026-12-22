@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import * as confirm from '../components/ui/confirm';
 import UserManagement from './UserManagement';
 import useUserStore from '../stores/userStore';
 import { DEMO_SEED_SOURCE } from '../utils/assessmentScope';
@@ -29,12 +30,15 @@ const REAL_USER = {
   email: 'pat.real@example.com'
 };
 
+// The page acts once the confirmation resolves.
+const settled = () => waitFor(() => expect(confirm.confirmAction).toHaveBeenCalled());
+
 describe('UserManagement delete confirmation (issue #299)', () => {
   let confirmSpy;
 
   beforeEach(() => {
     useUserStore.setState({ users: [DEMO_USER, REAL_USER] });
-    confirmSpy = jest.spyOn(window, 'confirm');
+    confirmSpy = jest.spyOn(confirm, 'confirmAction');
   });
 
   afterEach(() => confirmSpy.mockRestore());
@@ -43,26 +47,29 @@ describe('UserManagement delete confirmation (issue #299)', () => {
   // buttons come back in that same order.
   const deleteButtons = () => screen.getAllByTitle('Delete');
 
-  test('deleting a demo user skips the confirm prompt entirely', () => {
+  test('deleting a demo user skips the confirm prompt entirely', async () => {
     render(<UserManagement />);
     fireEvent.click(deleteButtons()[0]);
+    await waitFor(() => expect(useUserStore.getState().users).toHaveLength(1));
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(useUserStore.getState().users.find(u => u.id === DEMO_USER.id)).toBeUndefined();
     expect(useUserStore.getState().users.find(u => u.id === REAL_USER.id)).toBeDefined();
   });
 
-  test('deleting a real user still asks for confirmation', () => {
-    confirmSpy.mockReturnValue(true);
+  test('deleting a real user still asks for confirmation', async () => {
+    confirmSpy.mockResolvedValue(true);
     render(<UserManagement />);
     fireEvent.click(deleteButtons()[1]);
-    expect(confirmSpy).toHaveBeenCalledWith('Are you sure you want to delete this user?');
+    await settled();
+    expect(confirmSpy).toHaveBeenCalledWith(expect.objectContaining({ title: 'Delete Pat.Real?' }));
     expect(useUserStore.getState().users.find(u => u.id === REAL_USER.id)).toBeUndefined();
   });
 
-  test('cancelling the confirm keeps the real user', () => {
-    confirmSpy.mockReturnValue(false);
+  test('cancelling the confirm keeps the real user', async () => {
+    confirmSpy.mockResolvedValue(false);
     render(<UserManagement />);
     fireEvent.click(deleteButtons()[1]);
+    await settled();
     expect(confirmSpy).toHaveBeenCalled();
     expect(useUserStore.getState().users.find(u => u.id === REAL_USER.id)).toBeDefined();
   });

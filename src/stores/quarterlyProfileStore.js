@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
 import { quotaSafeLocalStorage } from '../utils/safeStorage';
 import useAuditLogStore from './auditLogStore';
+import { checkLink, findDuplicate, linkTypeLabel } from '../utils/grcLinks';
 import {
   comparePeriods,
   createEntries,
@@ -21,7 +22,8 @@ import {
  *
  *   { id, company, createdDate, lastModified,
  *     quarters: [{ year, quarter, commentary, createdDate, lastModified,
- *                  entries: { 'GV.OC': { subcategoryId, score, commentary } } }] }
+ *                  entries: { 'GV.OC': { subcategoryId, score, commentary } } }],
+ *     links: [{ id, subcategoryId, type, title, url, note }] }
  *
  * This is a separate store because an assessment in assessmentsStore is a
  * different thing: it scores many implementation examples for one calendar
@@ -32,6 +34,10 @@ import {
  * per category" structural and leaves room for further per-subcategory fields.
  * The stable profile `id` survives a company rename, so other records can point
  * at `id` + subcategory id.
+ *
+ * Links to another GRC tool (utils/grcLinks.js) belong to the company and a
+ * subcategory, not to a quarter. A profile saved before they existed has no
+ * `links` key.
  *
  * Seeds EMPTY by design. PRIVACY: a profile names a company next to its weakest
  * controls, so share exports omit the section by default (shareRegistry.js).
@@ -88,6 +94,15 @@ const useQuarterlyProfileStore = create(
           ...logTarget(profile.id, periodKey(quarter))
         });
 
+      // URLs stay out of the log: they can name internal systems.
+      const logLink = (action, profile, { subcategoryId, type, title }) =>
+        useAuditLogStore.getState().addEntry({
+          action,
+          entity: `${profile.company} ${subcategoryId} ${linkTypeLabel(type).toLowerCase()}: ${title}`,
+          targetType: 'quarterly-profile',
+          targetId: profile.id
+        });
+
       return {
         quarterlyProfiles: [],
 
@@ -107,6 +122,7 @@ const useQuarterlyProfileStore = create(
             id: uuidv4(),
             company: name,
             quarters: [first],
+            links: [],
             createdDate: first.createdDate,
             lastModified: first.lastModified
           };
@@ -234,6 +250,58 @@ const useQuarterlyProfileStore = create(
             fields: [{ key: 'commentary', label: 'Quarter commentary' }],
             defaultAction: 'assessment_updated'
           });
+        },
+
+        /**
+         * Add links to a company. Each one is checked here too, so nothing
+         * reaches the store without a safe URL. Returns the links added;
+         * invalid ones and repeats are left out.
+         */
+        addLinks: (id, inputs) => {
+          const profile = getProfile(id);
+          if (!profile) return [];
+          const current = profile.links || [];
+          const added = [];
+          inputs.forEach((input) => {
+            const { link } = checkLink(input);
+            if (link && !findDuplicate([...current, ...added], link)) added.push({ id: uuidv4(), ...link });
+          });
+          if (added.length === 0) return added;
+          patchProfile(id, (p) => ({ ...p, links: [...current, ...added] }));
+          if (added.length === 1) {
+            logLink('link_added', profile, added[0]);
+          } else {
+            useAuditLogStore.getState().addEntry({
+              action: 'link_added',
+              entity: `${profile.company}: ${added.length} links imported`,
+              targetType: 'quarterly-profile',
+              targetId: id
+            });
+          }
+          return added;
+        },
+
+        /** Edit a link. Returns false when it is invalid, a repeat, or gone. */
+        updateLink: (id, linkId, input) => {
+          const profile = getProfile(id);
+          const before = profile?.links?.find((l) => l.id === linkId);
+          if (!before) return false;
+          const { link } = checkLink({ ...before, ...input });
+          if (!link || findDuplicate(profile.links, link, linkId)) return false;
+          patchProfile(id, (p) => ({
+            ...p,
+            links: p.links.map((l) => (l.id === linkId ? { id: linkId, ...link } : l))
+          }));
+          logLink('link_updated', profile, link);
+          return true;
+        },
+
+        removeLink: (id, linkId) => {
+          const profile = getProfile(id);
+          const link = profile?.links?.find((l) => l.id === linkId);
+          if (!link) return;
+          patchProfile(id, (p) => ({ ...p, links: p.links.filter((l) => l.id !== linkId) }));
+          logLink('link_deleted', profile, link);
         }
       };
     },

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import { Building2, Pencil, Plus, Trash2 } from 'lucide-react';
+import useActiveProfile from '../hooks/useActiveProfile';
 import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
+import useUIStore from '../stores/uiStore';
 import {
   comparePeriods,
   findQuarter,
@@ -12,80 +13,59 @@ import {
 } from '../utils/quarterlyProfile';
 import AddQuarterForm from '../components/quarterly/AddQuarterForm';
 import CompanyForm from '../components/quarterly/CompanyForm';
+import CompanySelect from '../components/quarterly/CompanySelect';
 import QuarterComparison from '../components/quarterly/QuarterComparison';
 import QuarterScoring from '../components/quarterly/QuarterScoring';
 import QuarterTrend from '../components/quarterly/QuarterTrend';
+import RenameCompanyForm from '../components/quarterly/RenameCompanyForm';
+import ActionMenu from '../components/ui/ActionMenu';
+import Dialog from '../components/ui/Dialog';
+import FilterGroup from '../components/ui/FilterGroup';
+import PageHeader from '../components/ui/PageHeader';
+import { confirmAction } from '../components/ui/confirm';
 import '../components/quarterly/quarterly.css';
 
 /**
- * Quarterly Profile — one CSF 2.0 profile per company per quarter: a selected
- * subcategory in each of the 22 categories, scored 1-10, with commentary, a
- * quarter-over-quarter comparison and a trend.
+ * One CSF 2.0 profile per company per quarter: a selected subcategory in each of
+ * the 22 categories, scored 1-10, with commentary, a quarter-over-quarter
+ * comparison and a trend.
  *
  * The view, company and quarters live in the URL, so a view can be linked to.
  */
 
 const VIEWS = [
-  { id: 'assess', label: 'Assess' },
-  { id: 'compare', label: 'Compare' },
-  { id: 'trend', label: 'Trend' }
+  { id: 'assess', label: 'Assess', title: 'Quarterly assessment' },
+  { id: 'compare', label: 'Compare', title: 'Quarterly comparison' },
+  { id: 'trend', label: 'Trend', title: 'Quarterly trend' }
 ];
 
-const mostRecent = (profiles) =>
-  profiles.reduce((best, p) => (!best || p.lastModified > best.lastModified ? p : best), null);
-
-const RenameForm = ({ profile, onDone }) => {
-  const renameCompany = useQuarterlyProfileStore((state) => state.renameCompany);
-  const [company, setCompany] = useState(profile.company);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!renameCompany(profile.id, company)) {
-      toast.error('Enter a company name that is not already in use');
-      return;
-    }
-    onDone();
-  };
-
-  return (
-    <form className="qp-form" onSubmit={handleSubmit}>
-      <div className="qp-form-grow">
-        <label className="qp-label" htmlFor="qp-rename">Company name</label>
-        <input
-          id="qp-rename"
-          className="qp-input"
-          value={company}
-          autoComplete="off"
-          onChange={(e) => setCompany(e.target.value)}
-        />
-      </div>
-      <button type="submit" className="btn-terminal btn-terminal-primary">Save name</button>
-      <button type="button" className="btn-terminal" onClick={onDone}>Cancel</button>
-    </form>
-  );
-};
-
 const QuarterlyProfile = () => {
-  const profiles = useQuarterlyProfileStore((state) => state.quarterlyProfiles);
+  const { profiles, profile } = useActiveProfile();
+  const setActiveProfileId = useUIStore((state) => state.setActiveProfileId);
   const deleteProfile = useQuarterlyProfileStore((state) => state.deleteProfile);
   const deleteQuarter = useQuarterlyProfileStore((state) => state.deleteQuarter);
   const [params, setParams] = useSearchParams();
   const [openForm, setOpenForm] = useState(null); // 'company' | 'rename' | 'quarter' | null
   const closeForm = () => setOpenForm(null);
+  const hasProfile = Boolean(profile);
 
-  const profile = profiles.find((p) => p.id === params.get('company')) || mostRecent(profiles);
+  useEffect(() => {
+    if (!hasProfile) return undefined;
+    const openNewQuarter = () => setOpenForm('quarter');
+    window.addEventListener('keyboard-new-item', openNewQuarter);
+    return () => window.removeEventListener('keyboard-new-item', openNewQuarter);
+  }, [hasProfile]);
+
+  const view = VIEWS.find((v) => v.id === params.get('view')) || VIEWS[0];
 
   if (!profile) {
     return (
-      <div className="qp qp-stack">
-        <div>
-          <h1 className="qp-title">Quarterly Profile</h1>
-          <p className="qp-intro">
-            Score one CSF 2.0 subcategory in each of the 22 categories every quarter, record what
-            changed, and compare quarters. Start with a company and its first quarter.
-          </p>
-        </div>
-        <div className="card qp-panel">
+      <div className="page">
+        <PageHeader
+          title={view.title}
+          description="Score one CSF 2.0 subcategory in each of the 22 categories every quarter, record what changed, and compare quarters. Start with a company and its first quarter."
+        />
+        <div className="card qp-inline-form">
           <CompanyForm onCreated={(created) => setParams({ company: created.id })} />
         </div>
       </div>
@@ -94,7 +74,6 @@ const QuarterlyProfile = () => {
 
   const { quarters } = profile;
   const latest = quarters[quarters.length - 1];
-  const view = VIEWS.some((v) => v.id === params.get('view')) ? params.get('view') : 'assess';
   const quarter = findQuarter(profile, params.get('quarter')) || latest;
 
   const requestedTo = findQuarter(profile, params.get('to'));
@@ -105,14 +84,12 @@ const QuarterlyProfile = () => {
 
   const updateParams = (updates) => {
     const next = new URLSearchParams(params);
+    // These open a row or filter once, when a link is followed.
+    next.delete('category');
+    next.delete('filter');
     next.set('company', profile.id);
     Object.entries(updates).forEach(([key, value]) => next.set(key, value));
     setParams(next, { replace: true });
-  };
-
-  const openCompany = (id) => {
-    closeForm();
-    setParams({ company: id, view }, { replace: true });
   };
 
   const handlePeriodsChange = (fromKey, toKey) => {
@@ -120,51 +97,100 @@ const QuarterlyProfile = () => {
     updateParams({ from: periodKey(first), to: periodKey(second) });
   };
 
-  const handleDeleteCompany = () => {
+  const handleDeleteCompany = async () => {
     const count = quarters.length === 1 ? 'its 1 quarter' : `all ${quarters.length} of its quarters`;
-    if (!window.confirm(`Delete ${profile.company} and ${count}? This cannot be undone.`)) return;
-    closeForm();
+    const confirmed = await confirmAction({
+      title: `Delete ${profile.company}?`,
+      message: `This deletes the company and ${count}, with every score, comment and link. It cannot be undone.`,
+      confirmLabel: 'Delete company'
+    });
+    if (!confirmed) return;
     deleteProfile(profile.id);
+    setActiveProfileId(null);
     setParams({}, { replace: true });
   };
 
-  const handleDeleteQuarter = () => {
+  const handleDeleteQuarter = async () => {
     const label = periodLabel(quarter);
-    if (!window.confirm(`Delete ${label} for ${profile.company}, with its scores and commentary? This cannot be undone.`)) return;
+    const confirmed = await confirmAction({
+      title: `Delete ${label}?`,
+      message: `This deletes the ${label} scores and commentary for ${profile.company}. It cannot be undone.`,
+      confirmLabel: 'Delete quarter'
+    });
+    if (!confirmed) return;
     deleteQuarter(profile.id, periodKey(quarter));
     setParams({ company: profile.id }, { replace: true });
   };
 
+  const menuItems = [
+    { label: 'New company', Icon: Building2, onSelect: () => setOpenForm('company') },
+    { label: 'Rename company', Icon: Pencil, onSelect: () => setOpenForm('rename') },
+    ...(view.id === 'assess' && quarters.length > 1
+      ? [{ label: `Delete ${periodLabel(quarter)}`, Icon: Trash2, danger: true, onSelect: handleDeleteQuarter }]
+      : []),
+    { label: 'Delete company', Icon: Trash2, danger: true, onSelect: handleDeleteCompany }
+  ];
+
   return (
-    <div className="qp qp-stack">
-      <div className="qp-header">
-        <h1 className="qp-title">Quarterly Profile</h1>
-        <div className="qp-group-controls">
-          <div>
-            <label className="qp-label" htmlFor="qp-profile">Company</label>
+    <div className="page qp">
+      <PageHeader title={view.title}>
+        <CompanySelect
+          profiles={profiles}
+          value={profile.id}
+          onChange={(id) => setParams({ company: id, view: view.id }, { replace: true })}
+        />
+        <button type="button" className="btn-terminal btn-terminal-primary" onClick={() => setOpenForm('quarter')}>
+          <Plus size={15} aria-hidden="true" /> New quarter
+        </button>
+        <ActionMenu label="More actions" items={menuItems} />
+      </PageHeader>
+
+      <div className="qp-bar">
+        <FilterGroup label="View" options={VIEWS.map(({ id, label }) => ({ id, label }))} value={view.id} onChange={(id) => updateParams({ view: id })} />
+        {view.id === 'assess' && (
+          <div className="qp-inline-field">
+            <label className="qp-label" htmlFor="qp-quarter">Quarter</label>
             <select
-              id="qp-profile"
+              id="qp-quarter"
               className="qp-input"
-              value={profile.id}
-              onChange={(e) => openCompany(e.target.value)}
+              value={periodKey(quarter)}
+              onChange={(e) => updateParams({ quarter: e.target.value })}
             >
-              {profiles.map((p) => <option key={p.id} value={p.id}>{p.company}</option>)}
+              {quarters.map((q) => (
+                <option key={periodKey(q)} value={periodKey(q)}>{periodLabel(q)}</option>
+              ))}
             </select>
           </div>
-          <button type="button" className="btn-terminal" onClick={() => setOpenForm('rename')}>
-            <Pencil size={14} aria-hidden="true" /> Rename
-          </button>
-          <button type="button" className="btn-terminal btn-terminal-danger" onClick={handleDeleteCompany}>
-            <Trash2 size={14} aria-hidden="true" /> Delete company
-          </button>
-          <button type="button" className="btn-terminal" onClick={() => setOpenForm('company')}>
-            <Plus size={14} aria-hidden="true" /> New company
-          </button>
-        </div>
+        )}
       </div>
 
+      {view.id === 'assess' && (
+        <QuarterScoring
+          key={`${profile.id}-${periodKey(quarter)}`}
+          profile={profile}
+          quarter={quarter}
+          initialCategory={params.get('category')}
+          initialFilter={params.get('filter')}
+        />
+      )}
+      {view.id === 'compare' &&
+        (from ? (
+          <QuarterComparison
+            key={`${profile.id}-${periodKey(from)}-${periodKey(to)}`}
+            profile={profile}
+            from={from}
+            to={to}
+            onPeriodsChange={handlePeriodsChange}
+          />
+        ) : (
+          <p className="callout callout-info qp-callout">
+            {profile.company} has one quarter so far. Add another to compare them.
+          </p>
+        ))}
+      {view.id === 'trend' && <QuarterTrend profile={profile} />}
+
       {openForm === 'company' && (
-        <div className="card qp-panel">
+        <Dialog title="New company" description="Start a quarterly profile with its first quarter." onClose={closeForm}>
           <CompanyForm
             onCancel={closeForm}
             onCreated={(created) => {
@@ -172,65 +198,16 @@ const QuarterlyProfile = () => {
               setParams({ company: created.id });
             }}
           />
-        </div>
+        </Dialog>
       )}
       {openForm === 'rename' && (
-        <div className="card qp-panel">
-          <RenameForm key={profile.id} profile={profile} onDone={closeForm} />
-        </div>
+        <Dialog title="Rename company" onClose={closeForm} size="sm">
+          <RenameCompanyForm profile={profile} onDone={closeForm} />
+        </Dialog>
       )}
-
-      <div className="qp-bar">
-        <div className="qp-tabs" role="group" aria-label="View">
-          {VIEWS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className="btn-terminal"
-              aria-pressed={view === id}
-              onClick={() => updateParams({ view: id })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="qp-group-controls">
-          {view === 'assess' && (
-            <>
-              <div>
-                <label className="qp-label" htmlFor="qp-quarter">Quarter</label>
-                <select
-                  id="qp-quarter"
-                  className="qp-input"
-                  value={periodKey(quarter)}
-                  onChange={(e) => updateParams({ quarter: e.target.value })}
-                >
-                  {quarters.map((q) => (
-                    <option key={periodKey(q)} value={periodKey(q)}>{periodLabel(q)}</option>
-                  ))}
-                </select>
-              </div>
-              {quarters.length > 1 && (
-                <button type="button" className="btn-terminal btn-terminal-danger" onClick={handleDeleteQuarter}>
-                  <Trash2 size={14} aria-hidden="true" /> Delete quarter
-                </button>
-              )}
-            </>
-          )}
-          <button
-            type="button"
-            className="btn-terminal btn-terminal-primary"
-            onClick={() => setOpenForm('quarter')}
-          >
-            <Plus size={14} aria-hidden="true" /> New quarter
-          </button>
-        </div>
-      </div>
-
       {openForm === 'quarter' && (
-        <div className="card qp-panel">
+        <Dialog title={`New quarter for ${profile.company}`} onClose={closeForm} size="sm">
           <AddQuarterForm
-            key={profile.id}
             profile={profile}
             onCancel={closeForm}
             onAdded={(created) => {
@@ -238,21 +215,8 @@ const QuarterlyProfile = () => {
               updateParams({ view: 'assess', quarter: periodKey(created) });
             }}
           />
-        </div>
+        </Dialog>
       )}
-
-      {view === 'assess' && (
-        <QuarterScoring key={`${profile.id}-${periodKey(quarter)}`} profile={profile} quarter={quarter} />
-      )}
-      {view === 'compare' &&
-        (from ? (
-          <QuarterComparison profile={profile} from={from} to={to} onPeriodsChange={handlePeriodsChange} />
-        ) : (
-          <p className="callout callout-info qp-callout">
-            {profile.company} has one quarter so far. Add another to compare them.
-          </p>
-        ))}
-      {view === 'trend' && <QuarterTrend profile={profile} />}
     </div>
   );
 };

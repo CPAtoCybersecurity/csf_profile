@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import * as confirm from '../components/ui/confirm';
 import Inventory from './Inventory';
 import useInventoryStore, { SYSTEM_FIELD_DEFAULTS } from '../stores/inventoryStore';
 import useUserStore from '../stores/userStore';
@@ -25,6 +26,9 @@ const seedSystem = (overrides = {}) =>
       ...overrides
     }
   ]);
+
+// The page acts once the confirmation resolves.
+const settled = () => waitFor(() => expect(confirm.confirmAction).toHaveBeenCalled());
 
 describe('Inventory page', () => {
   test('renders the empty state with the privacy stance when no systems exist', () => {
@@ -73,16 +77,18 @@ describe('Inventory page', () => {
     expect(screen.getByText('javascript:alert(1)')).toBeInTheDocument();
   });
 
-  test('delete asks for confirmation and only proceeds on OK', () => {
+  test('delete asks for confirmation and only proceeds on OK', async () => {
     seedSystem();
-    const confirmSpy = jest.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    const confirmSpy = jest.spyOn(confirm, 'confirmAction').mockResolvedValueOnce(false);
     render(<Inventory />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete SYS-001' }));
+    await settled();
     expect(useInventoryStore.getState().systems).toHaveLength(1);
 
-    confirmSpy.mockReturnValueOnce(true);
+    confirmSpy.mockResolvedValueOnce(true);
     fireEvent.click(screen.getByRole('button', { name: 'Delete SYS-001' }));
+    await settled();
     expect(useInventoryStore.getState().systems).toHaveLength(0);
     confirmSpy.mockRestore();
   });

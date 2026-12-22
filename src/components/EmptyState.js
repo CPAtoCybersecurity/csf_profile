@@ -50,19 +50,19 @@ const EmptyState = ({
   const sizeClasses = {
     sm: {
       container: 'py-8',
-      icon: 32,
+      icon: 28,
       title: 'text-base',
       description: 'text-sm',
     },
     md: {
       container: 'py-12',
-      icon: 48,
+      icon: 32,
       title: 'text-lg',
       description: 'text-sm',
     },
     lg: {
       container: 'py-16',
-      icon: 64,
+      icon: 40,
       title: 'text-xl',
       description: 'text-base',
     },
@@ -70,29 +70,25 @@ const EmptyState = ({
 
   const sizes = sizeClasses[size];
 
-  // Terminal design system: square, monospace, accent-bordered button that
-  // inverts on hover. `.btn-terminal` self-themes (blue accent in light mode,
-  // green in dark) via CSS custom properties, matching TerminalStatusBar chrome.
-  const primaryBtnClass = 'btn-terminal';
+  const primaryBtnClass = 'btn-terminal btn-terminal-primary';
 
   return (
     <div className={`flex flex-col items-center justify-center text-center ${sizes.container} ${className}`}>
-      <div className="mb-4 p-4 border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
-        <Icon
-          size={sizes.icon}
-          className="text-gray-400 dark:text-gray-500"
-          strokeWidth={1.5}
-        />
-      </div>
+      <Icon
+        size={sizes.icon}
+        className="text-gray-400 mb-3"
+        strokeWidth={1.5}
+        aria-hidden="true"
+      />
 
       {title && (
-        <h3 className={`font-mono font-semibold text-gray-700 dark:text-gray-200 mb-2 ${sizes.title}`}>
+        <h3 className={`font-semibold text-gray-900 mb-1 ${sizes.title}`}>
           {title}
         </h3>
       )}
 
       {description && (
-        <p className={`font-mono text-gray-500 dark:text-gray-400 max-w-md mb-4 ${sizes.description}`}>
+        <p className={`text-gray-600 max-w-md mb-4 ${sizes.description}`}>
           {description}
         </p>
       )}

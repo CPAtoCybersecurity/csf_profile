@@ -1,6 +1,5 @@
 import React from 'react';
-import { createPortal } from 'react-dom';
-import { Download, X } from 'lucide-react';
+import Dialog from './ui/Dialog';
 
 /**
  * AssessmentPicker
@@ -8,11 +7,6 @@ import { Download, X } from 'lucide-react';
  * The selection step in front of every export that would otherwise take the
  * whole store. Opens with everything selected, so confirming without touching
  * anything reproduces the historical export-everything behaviour exactly.
- *
- * Shell is modelled on ExportPasswordDialog: createPortal + inline styles for
- * the overlay geometry. index.css is a hand-written utility subset, not a
- * Tailwind build, so anything load-bearing for layout is an inline style and
- * class names are limited to the vocabulary that file actually defines.
  *
  * @param {boolean} isOpen
  * @param {string} [title]
@@ -42,22 +36,6 @@ const AssessmentPicker = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  React.useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onCancel?.();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onCancel]);
-
   if (!isOpen) return null;
 
   const total = assessments.length;
@@ -79,48 +57,10 @@ const AssessmentPicker = ({
     onConfirm?.(selectedCount === total ? null : selectedIds);
   };
 
-  const modalContent = (
-    <div
-      className="fixed inset-0 flex items-center justify-center p-4"
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 9999,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)'
-      }}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onCancel?.();
-      }}
-    >
-      <div
-        className="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-lg w-full"
-        data-testid="assessment-picker"
-      >
-        {/* Header */}
-        <div className="border-b border-gray-200 dark:border-gray-700 p-3 flex items-start gap-2">
-          <div className="p-2 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
-            <Download className="text-blue-600 dark:text-blue-300" size={18} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-bold text-gray-900 dark:text-white">{title}</h2>
-            {description ? (
-              <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">{description}</p>
-            ) : null}
-          </div>
-          <button
-            onClick={onCancel}
-            className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors rounded hover:bg-gray-100 dark:hover:bg-gray-700"
-            aria-label="Close"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
+  return (
+    <Dialog title={title} description={description} onClose={() => onCancel?.()} data-testid="assessment-picker">
         <form onSubmit={handleSubmit}>
-          <div className="p-3">
+          <div className="dialog-body">
             {/* Bulk controls + live count */}
             <div className="flex items-center justify-between mb-2">
               <span
@@ -133,14 +73,14 @@ const AssessmentPicker = ({
                 <button
                   type="button"
                   onClick={() => setSelectedIds(assessments.map((a) => a.id))}
-                  className="text-sm text-blue-600 dark:text-blue-300 hover:text-blue-500"
+                  className="btn-terminal"
                 >
                   Select all
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedIds([])}
-                  className="text-sm text-blue-600 dark:text-blue-300 hover:text-blue-500"
+                  className="btn-terminal"
                 >
                   Clear
                 </button>
@@ -198,30 +138,15 @@ const AssessmentPicker = ({
             ) : null}
           </div>
 
-          {/* Footer */}
-          <div className="bg-gray-50 dark:bg-gray-900 border-t dark:border-gray-700 p-3 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-md hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors text-sm font-medium"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={noneSelected}
-              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors text-sm font-medium"
-              style={noneSelected ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
-            >
+          <div className="dialog-footer">
+            <button type="button" onClick={onCancel} className="btn-terminal">Cancel</button>
+            <button type="submit" disabled={noneSelected} className="btn-terminal btn-terminal-primary">
               {confirmLabel}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
-
-  return createPortal(modalContent, document.body);
 };
 
 export default AssessmentPicker;

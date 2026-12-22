@@ -9,10 +9,13 @@ import useRequirementsStore from '../stores/requirementsStore';
 import useAssessmentsStore from '../stores/assessmentsStore';
 import { sanitizeExternalUrl, externalUrlLabel } from '../utils/externalLinks';
 import { SCOPE_ALL, SCOPE_UNASSIGNED, filterByScope, resolveScopeStamp, defaultScope } from '../utils/assessmentScope';
+import { openableRow } from '../utils/rowKeys';
 import useSort from '../hooks/useSort';
 import useRowSelection from '../hooks/useRowSelection';
 import BulkDeleteBar from '../components/BulkDeleteBar';
 import EmptyState from '../components/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
+import { confirmAction } from '../components/ui/confirm';
 import Markdown from '../components/Markdown';
 import RecordPanel, { CommentsButton } from '../components/RecordPanel';
 import { formatInlineMarkdown } from '../utils/markdownText';
@@ -317,8 +320,8 @@ const Findings = () => {
   };
 
   // Handle delete finding
-  const handleDelete = (id) => {
-    if (window.confirm('Are you sure you want to delete this finding?')) {
+  const handleDelete = async (id) => {
+    if (await confirmAction({ title: 'Delete this finding?', message: 'This cannot be undone.' })) {
       deleteFinding(id);
       toast.success('Finding deleted');
 
@@ -330,10 +333,10 @@ const Findings = () => {
   };
 
   // Delete every selected finding behind a single confirmation.
-  const handleBulkDelete = () => {
+  const handleBulkDelete = async () => {
     if (selectedCount === 0) return;
     const noun = selectedCount === 1 ? 'finding' : 'findings';
-    if (!window.confirm(`Delete ${selectedCount} ${noun}? This cannot be undone.`)) return;
+    if (!(await confirmAction({ title: `Delete ${selectedCount} ${noun}?`, message: 'This cannot be undone.' }))) return;
 
     const doomed = new Set(selectedIds);
     selectedIds.forEach(id => deleteFinding(id));
@@ -424,34 +427,10 @@ const Findings = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900">
+    <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="bg-white dark:bg-gray-800 border-b dark:border-gray-700 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-              <AlertTriangle size={24} className="text-amber-500" />
-              Findings
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              {scopedFindings.length} items{scopeFilter !== SCOPE_ALL ? ` · ${findings.length} total` : ''}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {/* Assessment scope (issue #297) */}
-            <select
-              value={scopeFilter}
-              onChange={(e) => setScopeFilter(e.target.value)}
-              className="text-sm border border-gray-300 dark:border-gray-600 rounded px-2 py-1.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300"
-              title="Show findings for one assessment"
-              aria-label="Assessment scope"
-            >
-              <option value={SCOPE_ALL}>All assessments</option>
-              {assessments.map(a => (
-                <option key={a.id} value={a.id}>{a.name}</option>
-              ))}
-              <option value={SCOPE_UNASSIGNED}>Unassigned only</option>
-            </select>
+      <div className="list-page-header">
+        <PageHeader title="Findings" description={`${scopedFindings.length} items${scopeFilter !== SCOPE_ALL ? ` · ${findings.length} total` : ''}`}>
             <input
               type="file"
               accept=".csv"
@@ -461,26 +440,26 @@ const Findings = () => {
             />
             <button
               onClick={() => fileInputRef.current.click()}
-              className="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 py-2 px-3 rounded text-sm"
+              className="btn-terminal"
               title="Import findings from CSV"
             >
-              <Upload size={16} />
+              <Upload size={14} />
               Import
             </button>
             <button
               onClick={handleDownloadTemplate}
-              className="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 py-2 px-3 rounded text-sm"
+              className="btn-terminal"
               title="Download a CSV template matching the import format"
             >
-              <FileSpreadsheet size={16} />
+              <FileSpreadsheet size={14} />
               Template
             </button>
             <button
               onClick={handleExportCSV}
-              className="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 py-2 px-3 rounded text-sm"
+              className="btn-terminal"
               title="Export findings to CSV"
             >
-              <Download size={16} />
+              <Download size={14} />
               Export
             </button>
             <button
@@ -489,27 +468,42 @@ const Findings = () => {
                 setSelectedFinding(null);
                 setEditMode(true);
               }}
-              className="flex items-center gap-2 bg-amber-500 hover:bg-amber-600 focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 text-black py-2 px-4 rounded text-sm font-medium transition-colors"
+              className="btn-terminal btn-terminal-primary"
               title="Create a new finding to track compliance gaps or issues"
             >
-              <Plus size={16} />
+              <Plus size={14} />
               Create Finding
             </button>
-          </div>
+        </PageHeader>
+        <div className="list-toolbar">
+            {/* Assessment scope (issue #297) */}
+            <select
+              value={scopeFilter}
+              onChange={(e) => setScopeFilter(e.target.value)}
+              className="field"
+              title="Show findings for one assessment"
+              aria-label="Assessment scope"
+            >
+              <option value={SCOPE_ALL}>All assessments</option>
+              {assessments.map(a => (
+                <option key={a.id} value={a.id}>{a.name}</option>
+              ))}
+              <option value={SCOPE_UNASSIGNED}>Unassigned only</option>
+            </select>
         </div>
       </div>
 
       {/* Main content - Two column layout */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Left - Table */}
-        <div className={`${selectedFinding || editMode ? 'w-1/2' : 'w-full'} overflow-auto border-r dark:border-gray-700`}>
+        <div className={`${selectedFinding || editMode ? 'w-1/2 has-detail' : 'w-full'} split-list overflow-auto border-r`}>
           <BulkDeleteBar
             count={selectedCount}
             onDelete={handleBulkDelete}
             onClear={clearSelection}
             noun="finding"
           />
-          {/* Column headers */}
+          <div className="list-table-inner">
           <div className="sticky top-0 z-10 bg-gray-50 dark:bg-gray-800 border-b dark:border-gray-700">
             <div className="flex items-center gap-3 px-4 py-2 text-xs font-medium text-gray-500 dark:text-gray-400">
               <div className="w-8 flex-shrink-0">
@@ -548,7 +542,7 @@ const Findings = () => {
                     key={finding.id}
                     className={`flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${selectedFinding?.id === finding.id ? 'bg-amber-50 dark:bg-amber-900/30' : ''
                       } ${overdue ? 'border-l-4 border-l-red-500' : ''}`}
-                    onClick={() => handleViewDetails(finding)}
+                    {...openableRow(() => handleViewDetails(finding))}
                   >
                     {/* Checkbox */}
                     <div className="w-8 flex-shrink-0">
@@ -650,6 +644,7 @@ const Findings = () => {
               />
             )}
           </div>
+          </div>
         </div>
 
         {/* Right - Detail Panel (Resizable) */}
@@ -657,6 +652,7 @@ const Findings = () => {
           <div
             style={{
               width: `${panelWidth}px`,
+              maxWidth: '100vw',
               position: 'fixed',
               top: 0,
               right: 0,
@@ -704,14 +700,14 @@ const Findings = () => {
                     <>
                       <button
                         onClick={() => handleEdit(selectedFinding)}
-                        className="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                        className="btn-icon"
                         title="Edit"
                       >
                         <Edit size={16} />
                       </button>
                       <button
                         onClick={() => handleDelete(selectedFinding.id)}
-                        className="p-2 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400"
+                        className="btn-icon btn-icon-danger"
                         title="Delete"
                       >
                         <Trash2 size={16} />
@@ -723,7 +719,7 @@ const Findings = () => {
                       setSelectedFinding(null);
                       resetForm();
                     }}
-                    className="p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                    className="btn-icon"
                     title="Close"
                   >
                     <X size={16} />
@@ -753,7 +749,7 @@ const Findings = () => {
                     placeholder="Enter finding summary"
                   />
                 ) : (
-                  <h1 className="text-xl font-semibold text-gray-900 dark:text-white">{selectedFinding?.summary}</h1>
+                  <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{selectedFinding?.summary}</h2>
                 )}
                 {errors.summary && <p className="text-red-500 text-xs mt-1">{errors.summary}</p>}
               </div>
@@ -1142,7 +1138,7 @@ const Findings = () => {
                 <div className="flex gap-2 mt-6 pt-4 border-t dark:border-gray-700">
                   <button
                     onClick={handleSubmit}
-                    className="flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white py-2 px-4 rounded text-sm"
+                    className="btn-terminal btn-terminal-primary"
                   >
                     <Save size={16} />
                     {selectedFinding ? 'Save Changes' : 'Create Finding'}
@@ -1157,7 +1153,7 @@ const Findings = () => {
                         resetForm();
                       }
                     }}
-                    className="flex items-center gap-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 py-2 px-4 rounded text-sm"
+                    className="btn-terminal"
                   >
                     <X size={16} />
                     Cancel

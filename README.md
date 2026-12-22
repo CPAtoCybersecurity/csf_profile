@@ -269,28 +269,44 @@ The Import CSV function allows you to:
 
 ### Quarterly Profile
 
-The Quarterly Profile page scores a company once a quarter against the 22 CSF 2.0 categories, with one selected subcategory in each.
+The app opens on the **Overview**: the current quarter's overall and per-function scores, the change since the previous quarter, the biggest movers, what is not scored yet, and the latest commentary. Behind it, the quarterly profile scores a company once a quarter against the 22 CSF 2.0 categories, with one selected subcategory in each.
 
-* **Assess**: Score each selected subcategory from 1 to 10 and note what improved or changed. A category you have not scored stays "Not scored" and is left out of the averages.
-* **Compare**: See any two quarters side by side, by category, by function, and overall, with the commentary recorded in between.
+* **Assess**: Score each selected subcategory from 1 to 10. Expand a row to change its subcategory or note what improved or changed. A category you have not scored stays "Not scored" and is left out of the averages.
+* **Compare**: See any two quarters side by side, by category, by function, and overall. Expand a row to read the commentary behind a change.
 * **Trend**: Follow the scores across every quarter.
 
 Higher is not always better. Scores and averages above 8 carry the [scoring reference](#scoring-system)'s "Too Much Security" flag. A change that starts or ends above 8 shows its real numbers in a category of its own, and counts as neither an improvement nor a decline. Averages stay plain arithmetic.
 
 A new quarter keeps the previous quarter's subcategories, with blank scores and commentary. You can pick a different subcategory at any time. When a category's subcategory differs between two quarters, the comparison marks it "Not comparable" and leaves it out of the averages instead of showing a change.
 
-Quarterly profiles are kept in your browser and included in Complete Database backups (Settings).
+#### Links to controls, documents and tests
+
+Link a subcategory to the controls, documents and tests you keep in another GRC tool. Expand a row in Assess to add, edit, open or remove its links. Each has a type, a title, a web address and an optional note.
+
+Links belong to the company and the subcategory, not to a quarter, so they stay in place when you start a new quarter or select a different subcategory. Rows show a count of each type, **No links** filters to the subcategories without any, and Compare lists them read-only.
+
+**Import links** adds many at once, pasted from a spreadsheet or read from a CSV file:
+
+```csv
+Subcategory ID,Type,Title,URL,Note
+PR.AA-05,Control,AC-6 Least privilege,https://grc.example.com/controls/AC-6,
+PR.AA-05,Test,Quarterly access review,https://grc.example.com/tests/118,Due in March
+```
+
+The header row and the note are optional. A preview marks each row ready, duplicate or rejected before anything is added, and the rows that were left out are listed again afterwards. One import takes up to 2,000 rows.
+
+Only `http://` and `https://` addresses are accepted. The app never contacts them; they open in a new tab when you click. They are left out of shareable copies unless you include private data.
+
+### Backups
+
+Everything is kept in your browser. **Back up now**, in the toolbar and in Settings, downloads the complete database, including quarterly profiles and their links, assessments, evidence and inventory. Restore it from **Settings > Backup and restore**. The History log, theme and AI settings are not part of a backup.
 
 ## Navigation
 
-The application includes several key sections:
-
-* **Subcategories**: View and manage all CSF controls
-* **Dashboard**: Visualize assessment data and progress
-* **Quarterly Profile**: Score one subcategory per category each quarter and compare quarters
-* **Scoring**: Reference the scoring legend and methodology
-* **Artifacts**: Audit artifacts with links, to map to CSF subcategories for "test once - assure many" efficiencies
-* **User Management**: Manage users involved in the assessment
+* **Quarterly profile**: Overview, Assess, Compare and Trend
+* **Detailed assessment**: Dashboard, Requirements, Controls, Assessments and Metrics, for scoring individual NIST implementation examples
+* **Evidence**: Inventory, Artifacts and Findings
+* **Admin**: Reference (the scoring legend), History, Users, AI and Settings
 
 ## Scoring System
 

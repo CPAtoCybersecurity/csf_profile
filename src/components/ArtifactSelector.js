@@ -396,7 +396,7 @@ const ArtifactSelector = ({
                       <button
                         type="button"
                         onClick={handleCreateArtifact}
-                        className="px-3 py-1.5 text-sm bg-blue-600 hover:bg-blue-700 text-white rounded"
+                        className="btn-terminal"
                       >
                         Create &amp; link
                       </button>

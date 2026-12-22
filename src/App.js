@@ -10,6 +10,7 @@ import BackupReminder from './components/BackupReminder';
 import Toolbar from './components/Toolbar';
 import KeyboardShortcutsOverlay from './components/KeyboardShortcutsOverlay';
 import { SkeletonTable } from './components/SkeletonLoader';
+import { ConfirmHost } from './components/ui/confirm';
 
 // Hooks
 import { useKeyboardNavigation } from './hooks/useKeyboardNavigation';
@@ -20,6 +21,7 @@ import useRequirementsStore from './stores/requirementsStore';
 import useAssessmentsStore from './stores/assessmentsStore';
 
 // Utils
+import { backUpNow } from './utils/backup';
 import { shouldShowBackupReminder, updateLastReminderDate, isFirstVisit } from './utils/backupTracking';
 
 // Pages - New Architecture (code-split via React.lazy to shrink the initial
@@ -28,6 +30,7 @@ const Requirements = lazy(() => import('./pages/Requirements'));
 const UserControls = lazy(() => import('./pages/UserControls'));
 const Assessments = lazy(() => import('./pages/Assessments'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Overview = lazy(() => import('./pages/Overview'));
 const UserManagement = lazy(() => import('./pages/UserManagement'));
 const ScoringLegend = lazy(() => import('./pages/ScoringLegend'));
 const Artifacts = lazy(() => import('./pages/Artifacts'));
@@ -51,9 +54,7 @@ const RouteFallback = () => (
 const AppContent = () => {
   const loadRequirements = useRequirementsStore((state) => state.loadInitialData);
   const loadAssessments = useAssessmentsStore((state) => state.loadInitialData);
-  const exportRequirementsCSV = useRequirementsStore((state) => state.exportRequirementsCSV);
   const [showBackupReminder, setShowBackupReminder] = useState(false);
-  const [lastBackupTrigger, setLastBackupTrigger] = useState(0);
 
   useEffect(() => {
     // Ask the browser to protect this origin's storage from eviction under
@@ -103,16 +104,9 @@ const AppContent = () => {
   }, []);
   
   const handleExportFromReminder = () => {
-    setShowBackupReminder(false);
-    exportRequirementsCSV();
-    setLastBackupTrigger(Date.now()); // Trigger re-render of indicator
+    if (backUpNow()) setShowBackupReminder(false);
   };
-  
-  const handleExportFromIndicator = () => {
-    exportRequirementsCSV();
-    setLastBackupTrigger(Date.now()); // Trigger re-render of indicator
-  };
-  
+
   const handleCloseReminder = () => {
     setShowBackupReminder(false);
   };
@@ -120,17 +114,18 @@ const AppContent = () => {
   return (
     <React.Fragment>
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       {/* Left rail — brand + primary nav; a drawer below 1024px */}
       <Navigation />
 
       <div className="app-main">
-        <Toolbar onBackupClick={handleExportFromIndicator} />
+        <Toolbar onBackupClick={backUpNow} />
 
         {/* Main content */}
-        <main className="app-content">
+        <main id="main-content" className="app-content" tabIndex={-1}>
           <Suspense fallback={<RouteFallback />}>
             <Routes>
-              <Route path="/" element={<Dashboard />} />
+              <Route path="/" element={<Overview />} />
               <Route path="/requirements" element={<Requirements />} />
               <Route path="/controls" element={<UserControls />} />
               <Route path="/assessments" element={<Assessments />} />
@@ -153,6 +148,8 @@ const AppContent = () => {
     
     {/* Global keyboard-shortcuts overlay (opens on '?') */}
     <KeyboardShortcutsOverlay />
+
+    <ConfirmHost />
 
     {/* First Visit Warning Modal - Rendered outside main container */}
     <FirstVisitWarning />

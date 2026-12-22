@@ -1,6 +1,7 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import * as confirm from '../components/ui/confirm';
 import QuarterlyProfile from './QuarterlyProfile';
 import useQuarterlyProfileStore from '../stores/quarterlyProfileStore';
 
@@ -15,6 +16,9 @@ const rowFor = (id) =>
   screen
     .getAllByRole('row')
     .find((row) => within(row).queryByRole('rowheader', { name: new RegExp(`^${id.replace('.', '\\.')}`) }));
+
+const openRow = (id) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${id.replace('.', '\\.')}`) }));
+const expandAll = () => fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
 
 const seedTwoQuarters = () => {
   const { id } = store().createProfile({ company: 'Alma Security', year: 2025, quarter: 4 });
@@ -42,6 +46,8 @@ test('creates a company and scores a category', () => {
   fireEvent.change(screen.getByLabelText('Quarter'), { target: { value: '2' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create profile' }));
 
+  expect(screen.queryByLabelText(/ selected subcategory$/)).not.toBeInTheDocument();
+  expandAll();
   expect(screen.getAllByLabelText(/ selected subcategory$/)).toHaveLength(22);
   expect(screen.getByText('0 of 22 categories scored')).toBeInTheDocument();
 
@@ -60,28 +66,49 @@ test('creates a company and scores a category', () => {
   });
 });
 
-test('asks before a subcategory change discards a score', () => {
+test('asks before a subcategory change discards a score', async () => {
   const { id } = store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
   store().updateEntry(id, '2026-Q1', 'PR.DS', { score: 5 });
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  const ask = jest.spyOn(confirm, 'confirmAction').mockResolvedValue(false);
   renderPage();
+  openRow('PR.DS');
 
-  const select = screen.getByLabelText('PR.DS selected subcategory');
-  fireEvent.change(select, { target: { value: 'PR.DS-11' } });
-  expect(select).toHaveValue('PR.DS-01');
+  const choose = async (value) => {
+    fireEvent.change(screen.getByLabelText('PR.DS selected subcategory'), { target: { value } });
+    await waitFor(() => expect(ask).toHaveBeenCalled());
+  };
+  await choose('PR.DS-11');
+  expect(screen.getByLabelText('PR.DS selected subcategory')).toHaveValue('PR.DS-01');
 
-  confirm.mockReturnValue(true);
-  fireEvent.change(select, { target: { value: 'PR.DS-11' } });
+  ask.mockResolvedValue(true);
+  await choose('PR.DS-11');
   expect(screen.getByLabelText('PR.DS-11 score')).toHaveValue('');
 });
 
 test('changes an unused selection without asking', () => {
   store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
-  const confirm = jest.spyOn(window, 'confirm');
+  const ask = jest.spyOn(confirm, 'confirmAction');
   renderPage();
+  openRow('PR.DS');
   fireEvent.change(screen.getByLabelText('PR.DS selected subcategory'), { target: { value: 'PR.DS-11' } });
-  expect(confirm).not.toHaveBeenCalled();
+  expect(ask).not.toHaveBeenCalled();
   expect(screen.getByLabelText('PR.DS-11 score')).toBeInTheDocument();
+});
+
+test('adding commentary opens the row at the commentary field', () => {
+  store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
+  renderPage();
+  fireEvent.click(screen.getByRole('button', { name: 'Add PR.AT-01 commentary' }));
+  expect(screen.getByLabelText('PR.AT-01 commentary')).toHaveFocus();
+});
+
+test('the not scored filter keeps a row in place while it is being scored', () => {
+  const { id } = store().createProfile({ company: 'Alma Security', year: 2026, quarter: 1 });
+  store().updateEntry(id, '2026-Q1', 'PR.DS', { score: 5 });
+  renderPage('?filter=unscored');
+  expect(rowFor('PR.DS')).toBeUndefined();
+  fireEvent.change(screen.getByLabelText('PR.AT-01 score'), { target: { value: '7' } });
+  expect(rowFor('PR.AT')).toBeInTheDocument();
 });
 
 test('adds the next quarter and shows last quarter beside it', () => {
@@ -108,8 +135,15 @@ test('compares quarters with deltas, commentary and a flagged subcategory change
 
   const data = within(rowFor('PR.DS'));
   expect(data.getByText(/Not comparable/)).toBeInTheDocument();
-  expect(data.getByText(/changed from PR\.DS-01 to PR\.DS-11/)).toBeInTheDocument();
+  expect(data.getByText('PR.DS-01 to PR.DS-11')).toBeInTheDocument();
   expect(within(rowFor('Overall')).getByText('1 of 22 comparable')).toBeInTheDocument();
+
+  openRow('PR.DS');
+  expect(screen.getByText(/changed from PR\.DS-01 to PR\.DS-11/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: /^Improved/ }));
+  expect(rowFor('PR.AT')).toBeInTheDocument();
+  expect(rowFor('PR.DS')).toBeUndefined();
 });
 
 test('picking periods out of order still compares earlier to later', () => {
@@ -144,7 +178,11 @@ describe('scores above 8', () => {
     store().addQuarter(id, { year: 2026, quarter: 2 });
     store().updateEntry(id, '2026-Q2', 'PR.AT', { score: to });
   };
-  const counts = () => screen.getAllByRole('definition').map((dd) => dd.textContent);
+  const EXPECTED_FILTERS = [
+    'All22', 'Improved0', 'Declined0', 'No change0', 'Involving Too Much Security1', 'Subcategory changed0', 'Missing a score21'
+  ];
+  const filters = () =>
+    within(screen.getByRole('group', { name: 'Show categories' })).getAllByRole('button').map((b) => b.textContent);
 
   test('can be picked in Assess, and are flagged in words', () => {
     seed(7, 8);
@@ -168,8 +206,7 @@ describe('scores above 8', () => {
     const row = within(rowFor('PR.AT'));
     expect(row.getByText(FLAG)).toBeInTheDocument();
     expect(row.getByText(/\+3, now above 8/)).toBeInTheDocument();
-    // Improved, declined, no change, involving Too Much Security, subcategory changed, missing a score
-    expect(counts()).toEqual(['0', '0', '0', '1', '0', '21']);
+    expect(filters()).toEqual(EXPECTED_FILTERS);
     expect(screen.queryByText('improved')).not.toBeInTheDocument();
   });
 
@@ -177,8 +214,7 @@ describe('scores above 8', () => {
     seed(10, 7);
     renderPage('?view=compare');
     expect(within(rowFor('PR.AT')).getByText(/\u22123, back from above 8/)).toBeInTheDocument();
-    // Improved, declined, no change, involving Too Much Security, subcategory changed, missing a score
-    expect(counts()).toEqual(['0', '0', '0', '1', '0', '21']);
+    expect(filters()).toEqual(EXPECTED_FILTERS);
     expect(screen.queryByText('declined')).not.toBeInTheDocument();
   });
 

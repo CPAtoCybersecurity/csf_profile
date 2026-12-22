@@ -134,13 +134,30 @@ export function decomposeScore(score) {
 }
 
 /**
- * Traffic-light band for a score on its scale. Thresholds are the
- * existing >=8 green / >=5 yellow on the 10-point scale, expressed
- * proportionally (80% / 50% of the scale max).
+ * The scoring reference calls 8.1 to 10 "Too Much Security": the work is done,
+ * but at excessive cost. Higher is therefore not always better, and a score or
+ * average above this line is flagged instead of celebrated. The band belongs to
+ * the 10-point scale; the top of the 5-point scale is Optimizing.
+ */
+export const TOO_MUCH_ABOVE = 8;
+export const isTooMuch = (score, scale = DEFAULT_SCALE) =>
+  scale !== 5 && typeof score === 'number' && score > TOO_MUCH_ABOVE;
+
+/** Where a change that touches the band went. Call it only for such a change. */
+export const tooMuchText = (from, to) => {
+  if (!isTooMuch(to)) return 'back from above 8';
+  return isTooMuch(from) ? 'still above 8' : 'now above 8';
+};
+
+/**
+ * Band for a score on its scale. On the 10-point scale >=5 is yellow, 8 is
+ * green and anything above 8 is 'tooMuch'. The 5-point scale uses the same
+ * proportions (80% / 50% of the maximum) without the top band.
  */
 export function scoreBand(score, scale) {
   const max = scale === 5 ? 5 : DEFAULT_SCALE;
   const num = Number(score) || 0;
+  if (isTooMuch(num, max)) return 'tooMuch';
   if (num >= 0.8 * max) return 'green';
   if (num >= 0.5 * max) return 'yellow';
   return 'red';
@@ -152,3 +169,47 @@ export function formatScore(score) {
   if (isNaN(num)) return '0';
   return String(parseFloat(num.toFixed(2)));
 }
+
+const FINISHED_TESTING = new Set(['Submitted', 'Complete']);
+
+/**
+ * Whether an assessment item has a score for a quarter. Quarters start at 0, so
+ * a 0 counts as a score only once testing is submitted or complete.
+ */
+export function isQuarterScored(quarterData) {
+  return Number(quarterData?.actualScore) > 0 || FINISHED_TESTING.has(quarterData?.testingStatus);
+}
+
+const mean = (values) =>
+  values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+
+const targetsOf = (quarters) => quarters.map((q) => Number(q?.targetScore) || 0).filter((target) => target > 0);
+
+/**
+ * Average score and target for a group of assessment items in one quarter. Pass
+ * one quarter record per item in scope, including the items without a score.
+ *
+ * Every average of assessment scores in the app and its reports comes from here:
+ * - An unscored item is left out. It never counts as 0.
+ * - The target covers the scored items, so both averages describe the same work.
+ *   Until one of them has a target, it covers every target in the group.
+ * - A target of 0 means no target is set.
+ *
+ * `actual` and `target` are unrounded, and null when there is nothing to
+ * average. `isComparable` is whether the score can be read against the target.
+ */
+export function averageScores(quarters) {
+  const scored = quarters.filter(isQuarterScored);
+  const scoredTargets = targetsOf(scored);
+  return {
+    actual: mean(scored.map((q) => Number(q.actualScore) || 0)),
+    target: mean(scoredTargets.length > 0 ? scoredTargets : targetsOf(quarters)),
+    isComparable: scoredTargets.length > 0,
+    scored: scored.length,
+    total: quarters.length
+  };
+}
+
+/** How many items a partial average covers, or an empty string when it covers them all. */
+export const coverageText = ({ scored, total }) =>
+  scored > 0 && scored < total ? `${scored} of ${total} scored` : '';

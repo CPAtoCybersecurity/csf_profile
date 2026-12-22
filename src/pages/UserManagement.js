@@ -5,6 +5,8 @@ import toast from 'react-hot-toast';
 import useUserStore from '../stores/userStore';
 import { escapeCSVValue } from '../utils/sanitize';
 import { DEMO_SEED_SOURCE } from '../utils/assessmentScope';
+import PageHeader from '../components/ui/PageHeader';
+import { confirmAction } from '../components/ui/confirm';
 
 const UserManagement = () => {
   const users = useUserStore((state) => state.users);
@@ -157,10 +159,13 @@ const UserManagement = () => {
   // clearing them is routine; a fresh install re-seeds them. The guard is a
   // strict positive match on the seed brand so a real user can never lose
   // the confirm.
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     const user = users.find(u => u.id === id);
     const isDemoUser = user?.seedSource === DEMO_SEED_SOURCE;
-    if (isDemoUser || window.confirm('Are you sure you want to delete this user?')) {
+    if (isDemoUser || await confirmAction({
+      title: `Delete ${user?.name || 'this user'}?`,
+      message: 'Records they own or are assigned to stay, without an owner. This cannot be undone.'
+    })) {
       deleteUser(id);
       toast.success(isDemoUser ? 'Demo user removed' : 'User deleted');
     }
@@ -179,27 +184,26 @@ const UserManagement = () => {
   };
 
   return (
-    <div className="p-4 bg-white min-h-full">
-      <h1 className="text-2xl font-bold mb-4">User Management</h1>
+    <div className="page">
+      <PageHeader title="Users" description="People you can assign as owners, assessors and stakeholders. These are records, not logins." />
 
       {/* User Form */}
-      <div className="bg-white p-4 rounded-lg shadow-sm border mb-6">
+      <div className="card mb-6">
         <h2 className="text-lg font-semibold mb-4">
-          {editMode ? 'Edit User' : 'Add New User'}
+          {editMode ? 'Edit user' : 'Add a user'}
         </h2>
 
         <form onSubmit={handleSubmit}>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Name
-              </label>
+              <label className="form-label" htmlFor="user-name">Name</label>
               <input
                 type="text"
+                id="user-name"
                 name="name"
                 value={formData.name}
                 onChange={handleChange}
-                className={`w-full p-2 border rounded-lg ${errors.name ? 'border-red-500' : ''}`}
+                className={`field w-full ${errors.name ? 'border-red-500' : ''}`}
                 placeholder="Enter full name"
               />
               {errors.name && (
@@ -208,15 +212,14 @@ const UserManagement = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Title
-              </label>
+              <label className="form-label" htmlFor="user-title">Title</label>
               <input
                 type="text"
+                id="user-title"
                 name="title"
                 value={formData.title}
                 onChange={handleChange}
-                className={`w-full p-2 border rounded-lg ${errors.title ? 'border-red-500' : ''}`}
+                className={`field w-full ${errors.title ? 'border-red-500' : ''}`}
                 placeholder="Enter job title"
               />
               {errors.title && (
@@ -225,15 +228,14 @@ const UserManagement = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Email
-              </label>
+              <label className="form-label" htmlFor="user-email">Email</label>
               <input
                 type="email"
+                id="user-email"
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
-                className={`w-full p-2 border rounded-lg ${errors.email ? 'border-red-500' : ''}`}
+                className={`field w-full ${errors.email ? 'border-red-500' : ''}`}
                 placeholder="Enter email address"
               />
               {errors.email && (
@@ -245,7 +247,7 @@ const UserManagement = () => {
           <div className="flex gap-2 mt-4">
             <button
               type="submit"
-              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg"
+              className="btn-terminal btn-terminal-primary"
             >
               {editMode ? <Save size={16} /> : <UserPlus size={16} />}
               {editMode ? 'Save Changes' : 'Add User'}
@@ -255,7 +257,7 @@ const UserManagement = () => {
               <button
                 type="button"
                 onClick={resetForm}
-                className="flex items-center gap-2 bg-gray-200 hover:bg-gray-300:bg-gray-500 text-gray-700 py-2 px-4 rounded-lg"
+                className="btn-terminal"
               >
                 <X size={16} />
                 Cancel
@@ -266,9 +268,9 @@ const UserManagement = () => {
       </div>
 
       {/* Users Table */}
-      <div className="bg-white rounded-lg shadow-sm border overflow-hidden">
+      <div className="card overflow-x-auto" style={{ padding: 0 }}>
         <div className="flex justify-between items-center p-4 border-b">
-          <h2 className="text-lg font-semibold">Users List</h2>
+          <h2 className="text-lg font-semibold">All users</h2>
           <div className="flex gap-2">
             <input
               type="file"
@@ -279,7 +281,7 @@ const UserManagement = () => {
             />
             <button
               onClick={() => fileInputRef.current.click()}
-              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg"
+              className="btn-terminal"
               title="Import users from CSV"
             >
               <Upload size={16} />
@@ -287,7 +289,7 @@ const UserManagement = () => {
             </button>
             <button
               onClick={handleExportCSV}
-              className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-lg"
+              className="btn-terminal"
               title="Export users to CSV"
             >
               <Download size={16} />
@@ -325,14 +327,14 @@ const UserManagement = () => {
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleEdit(user)}
-                        className="p-1 text-blue-600 hover:text-blue-800:text-blue-300"
+                        className="btn-icon"
                         title="Edit"
                       >
                         <Edit size={16} />
                       </button>
                       <button
                         onClick={() => handleDelete(user.id)}
-                        className="p-1 text-red-600 hover:text-red-800:text-red-300"
+                        className="btn-icon btn-icon-danger"
                         title="Delete"
                       >
                         <Trash2 size={16} />

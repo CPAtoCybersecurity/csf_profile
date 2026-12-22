@@ -1,14 +1,9 @@
 import React from 'react';
 import { AlertTriangle, ArrowDown, ArrowRightLeft, ArrowUp, Minus, Shuffle } from 'lucide-react';
-import { CHANGE, isTooMuch } from '../../utils/quarterlyProfile';
-import { formatScore } from '../../utils/scoringScale';
+import { CHANGE } from '../../utils/quarterlyProfile';
+import { formatScore, isTooMuch, tooMuchText } from '../../utils/scoringScale';
 
 const signed = (delta) => (delta > 0 ? `+${formatScore(delta)}` : `\u2212${formatScore(Math.abs(delta))}`);
-
-const tooMuchText = (from, to) => {
-  if (!isTooMuch(to)) return 'back from above 8';
-  return isTooMuch(from) ? 'still above 8' : 'now above 8';
-};
 
 /**
  * A score change as icon plus words, so it never depends on colour alone.

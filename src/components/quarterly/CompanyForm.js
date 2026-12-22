@@ -25,26 +25,33 @@ const CompanyForm = ({ onCreated, onCancel }) => {
   };
 
   return (
-    <form className="qp-form" onSubmit={handleSubmit} noValidate>
-      <div className="qp-form-grow">
-        <label className="qp-label" htmlFor="qp-company">Company</label>
-        <input
-          id="qp-company"
-          className="qp-input"
-          value={company}
-          autoComplete="off"
-          onChange={(e) => setCompany(e.target.value)}
-        />
+    <form onSubmit={handleSubmit} noValidate>
+      <div className="dialog-body">
+        <div className="qp-fields">
+          <div className="qp-field-wide">
+            <label className="qp-label" htmlFor="qp-company">Company</label>
+            <input
+              id="qp-company"
+              className="qp-input"
+              value={company}
+              autoComplete="off"
+              data-autofocus
+              onChange={(e) => setCompany(e.target.value)}
+            />
+          </div>
+          <PeriodFields
+            idPrefix="qp-first"
+            year={period.year}
+            quarter={period.quarter}
+            onYearChange={(year) => setPeriod((p) => ({ ...p, year }))}
+            onQuarterChange={(quarter) => setPeriod((p) => ({ ...p, quarter }))}
+          />
+        </div>
       </div>
-      <PeriodFields
-        idPrefix="qp-first"
-        year={period.year}
-        quarter={period.quarter}
-        onYearChange={(year) => setPeriod((p) => ({ ...p, year }))}
-        onQuarterChange={(quarter) => setPeriod((p) => ({ ...p, quarter }))}
-      />
-      <button type="submit" className="btn-terminal btn-terminal-primary">Create profile</button>
-      {onCancel && <button type="button" className="btn-terminal" onClick={onCancel}>Cancel</button>}
+      <div className="dialog-footer">
+        {onCancel && <button type="button" className="btn-terminal" onClick={onCancel}>Cancel</button>}
+        <button type="submit" className="btn-terminal btn-terminal-primary">Create profile</button>
+      </div>
     </form>
   );
 };

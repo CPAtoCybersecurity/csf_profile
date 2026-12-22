@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Search, Filter, Plus, Edit, Save, Trash2, Link, X,
+  Search, Plus, Edit, Save, Trash2, Link, X,
   Upload, Download, Users, User, ChevronRight, ExternalLink
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -11,10 +11,15 @@ import { sanitizeExternalUrl } from '../utils/externalLinks';
 // Components
 import FrameworkBadge from '../components/FrameworkBadge';
 import UserSelector from '../components/UserSelector';
-import DropdownPortal from '../components/DropdownPortal';
 import RecordPanel, { CommentsButton } from '../components/RecordPanel';
 import SortableHeader from '../components/SortableHeader';
 import BulkDeleteBar from '../components/BulkDeleteBar';
+import PageHeader from '../components/ui/PageHeader';
+import Pagination from '../components/ui/Pagination';
+import SearchInput from '../components/ui/SearchInput';
+import ActionMenu from '../components/ui/ActionMenu';
+import { confirmAction } from '../components/ui/confirm';
+import { openableRow } from '../utils/rowKeys';
 import useRowSelection from '../hooks/useRowSelection';
 
 // Stores
@@ -102,12 +107,8 @@ const UserControls = () => {
   const [isResizingDetailPanel, setIsResizingDetailPanel] = useState(false);
 
   // Dropdown states
-  const [ownerDropdownOpen, setOwnerDropdownOpen] = useState(false);
-  const [frameworkDropdownOpen, setFrameworkDropdownOpen] = useState(false);
 
   // Refs
-  const ownerTriggerRef = useRef(null);
-  const frameworkTriggerRef = useRef(null);
   const fileInputRef = useRef(null);
 
   // Page-local assessment scope (issue #299): defaults to the assessment the
@@ -402,9 +403,9 @@ const UserControls = () => {
     }
   }, [isCreating, selectedControlId, updateControl]);
 
-  const handleDeleteControl = useCallback(() => {
+  const handleDeleteControl = useCallback(async () => {
     if (!selectedControlId) return;
-    if (window.confirm(`Delete control ${selectedControlId}?`)) {
+    if (await confirmAction({ title: `Delete control ${selectedControlId}?`, message: 'This cannot be undone.' })) {
       deleteControl(selectedControlId);
       setSelectedControlId(null);
       setDetailPanelOpen(false);
@@ -415,10 +416,10 @@ const UserControls = () => {
   // Delete every selected control behind a single confirmation. deleteControl
   // re-reads the store on each call, so looping is safe — no stale snapshot
   // resurrects a control removed earlier in the loop.
-  const handleBulkDelete = useCallback(() => {
+  const handleBulkDelete = useCallback(async () => {
     if (selectedCount === 0) return;
     const noun = selectedCount === 1 ? 'control' : 'controls';
-    if (!window.confirm(`Delete ${selectedCount} ${noun}? This cannot be undone.`)) return;
+    if (!(await confirmAction({ title: `Delete ${selectedCount} ${noun}?`, message: 'This cannot be undone.' }))) return;
 
     const doomed = new Set(selectedIds);
     selectedIds.forEach(controlId => deleteControl(controlId));
@@ -533,28 +534,46 @@ const UserControls = () => {
 
   return (
     <div className="flex flex-col h-full">
-      {/* Toolbar */}
-      <div className="bg-gray-100 p-4 flex flex-wrap items-center gap-4 border-b relative z-50">
-        {/* Search */}
-        <div className="relative w-48">
-          <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-            <Search size={16} className="text-gray-500" />
-          </div>
+      <div className="list-page-header">
+        <PageHeader
+          title="Controls"
+          description={`${scopedControls.length} items${scopeFilter !== SCOPE_ALL ? ` · ${controls.length} total` : ''}`}
+        >
           <input
-            type="text"
-            className="w-full pl-8 pr-2 py-1.5 border rounded-lg focus:ring-2 focus:ring-blue-500"
-            placeholder="Search controls..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            type="file"
+            ref={fileInputRef}
+            accept=".csv"
+            onChange={handleFileImport}
+            style={{ display: 'none' }}
           />
-        </div>
+          <button type="button" className="btn-terminal" onClick={handleImportClick} title="Import controls from CSV">
+            <Upload size={14} />
+            Import
+          </button>
+          <ActionMenu
+            label="Export controls"
+            items={[
+              { label: 'Export as CSV', Icon: Download, onSelect: handleExport },
+              { label: 'Export as JSON', Icon: Download, onSelect: handleExportJSON },
+              { label: 'CSV import template', Icon: Download, onSelect: handleDownloadTemplate }
+            ]}
+          >
+            <Download size={14} />
+            Export
+          </ActionMenu>
+          <button type="button" className="btn-terminal btn-terminal-primary" onClick={handleNewControl}>
+            <Plus size={14} />
+            New Control
+          </button>
+        </PageHeader>
 
-        {/* Assessment scope (issue #299) */}
-        <div className="flex items-center gap-2">
+        <div className="list-toolbar">
+          <SearchInput value={searchTerm} onChange={setSearchTerm} placeholder="Search controls" />
+          {/* Assessment scope (issue #299) */}
           <select
             value={scopeFilter}
             onChange={(e) => { setScopeFilter(e.target.value); setCurrentPage(1); }}
-            className="text-sm border rounded-lg px-2 py-1.5 bg-white text-gray-700"
+            className="field"
             title="Show controls for one assessment"
             aria-label="Assessment scope"
           >
@@ -564,172 +583,32 @@ const UserControls = () => {
             ))}
             <option value={SCOPE_UNASSIGNED}>Unassigned only</option>
           </select>
-          <span className="text-sm text-gray-500 whitespace-nowrap">
-            {scopedControls.length} items{scopeFilter !== SCOPE_ALL ? ` · ${controls.length} total` : ''}
-          </span>
-        </div>
-
-        {/* Owner filter */}
-        <div className="w-40">
-          <div
-            ref={ownerTriggerRef}
-            className="w-full p-2 border rounded-lg bg-white cursor-pointer flex items-center justify-between"
-            onClick={() => setOwnerDropdownOpen(!ownerDropdownOpen)}
+          <select
+            className="field"
+            aria-label="Owner"
+            value={filterOwner}
+            onChange={(e) => setFilterOwner(users.find((user) => String(user.id) === e.target.value)?.id ?? '')}
           >
-            <span className="truncate">
-              {filterOwner ? getUserName(filterOwner) : 'All Owners'}
-            </span>
-            <Filter size={16} className="text-gray-500 flex-shrink-0" />
-          </div>
-          <DropdownPortal
-            isOpen={ownerDropdownOpen}
-            onClose={() => setOwnerDropdownOpen(false)}
-            triggerRef={ownerTriggerRef}
-            className="max-h-60 overflow-auto"
+            <option value="">All owners</option>
+            {users.map((user) => <option key={user.id} value={user.id}>{user.name}</option>)}
+          </select>
+          {/* Filters by linked requirements */}
+          <select
+            className="field"
+            aria-label="Framework"
+            value={filterFramework}
+            onChange={(e) => setFilterFramework(e.target.value)}
           >
-            <div className="p-2">
-              <label className="flex items-center p-2 hover:bg-gray-100 rounded cursor-pointer">
-                <input
-                  type="radio"
-                  className="mr-2"
-                  checked={filterOwner === ''}
-                  onChange={() => {
-                    setFilterOwner('');
-                    setOwnerDropdownOpen(false);
-                  }}
-                />
-                <span>All Owners</span>
-              </label>
-              {users.map((user) => (
-                <label key={user.id} className="flex items-center p-2 hover:bg-gray-100 rounded cursor-pointer">
-                  <input
-                    type="radio"
-                    className="mr-2"
-                    checked={filterOwner === user.id}
-                    onChange={() => {
-                      setFilterOwner(user.id);
-                      setOwnerDropdownOpen(false);
-                    }}
-                  />
-                  <span>{user.name}</span>
-                </label>
-              ))}
-            </div>
-          </DropdownPortal>
-        </div>
-
-        {/* Framework filter (filters by linked requirements) */}
-        <div className="w-40">
-          <div
-            ref={frameworkTriggerRef}
-            className="w-full p-2 border rounded-lg bg-white cursor-pointer flex items-center justify-between"
-            onClick={() => setFrameworkDropdownOpen(!frameworkDropdownOpen)}
-          >
-            <span className="truncate">
-              {filterFramework
-                ? enabledFrameworks.find(f => f.id === filterFramework)?.shortName
-                : 'All Frameworks'}
-            </span>
-            <Filter size={16} className="text-gray-500 flex-shrink-0" />
-          </div>
-          <DropdownPortal
-            isOpen={frameworkDropdownOpen}
-            onClose={() => setFrameworkDropdownOpen(false)}
-            triggerRef={frameworkTriggerRef}
-            className="max-h-60 overflow-auto"
-          >
-            <div className="p-2">
-              <label className="flex items-center p-2 hover:bg-gray-100 rounded cursor-pointer">
-                <input
-                  type="radio"
-                  className="mr-2"
-                  checked={filterFramework === ''}
-                  onChange={() => {
-                    setFilterFramework('');
-                    setFrameworkDropdownOpen(false);
-                  }}
-                />
-                <span>All Frameworks</span>
-              </label>
-              {enabledFrameworks.map((fw) => (
-                <label key={fw.id} className="flex items-center p-2 hover:bg-gray-100 rounded cursor-pointer">
-                  <input
-                    type="radio"
-                    className="mr-2"
-                    checked={filterFramework === fw.id}
-                    onChange={() => {
-                      setFilterFramework(fw.id);
-                      setFrameworkDropdownOpen(false);
-                    }}
-                  />
-                  <FrameworkBadge frameworkId={fw.id} />
-                </label>
-              ))}
-            </div>
-          </DropdownPortal>
-        </div>
-
-        {/* Spacer */}
-        <div className="flex-grow" />
-
-        {/* Action buttons */}
-        <div className="flex gap-2">
-          <button
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg"
-            onClick={handleNewControl}
-          >
-            <Plus size={16} />
-            New Control
-          </button>
-          <input
-            type="file"
-            ref={fileInputRef}
-            accept=".csv"
-            onChange={handleFileImport}
-            style={{ display: 'none' }}
-          />
-          <button
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg"
-            onClick={handleImportClick}
-            title="Import controls from CSV"
-          >
-            <Upload size={16} />
-            Import
-          </button>
-          <button
-            className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-lg"
-            onClick={handleExport}
-            title="Export controls as CSV"
-          >
-            <Download size={16} />
-            Export CSV
-          </button>
-          <button
-            className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-lg"
-            onClick={handleExportJSON}
-            title="Export controls as JSON"
-          >
-            <Download size={16} />
-            Export JSON
-          </button>
-          <button
-            className="flex items-center gap-2 py-2 px-4 rounded-lg"
-            style={{ backgroundColor: '#e5e7eb', color: '#1f2937' }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#d1d5db'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#e5e7eb'}
-            onClick={handleDownloadTemplate}
-            title="Download CSV template"
-          >
-            <Download size={16} />
-            Template
-          </button>
+            <option value="">All frameworks</option>
+            {enabledFrameworks.map((fw) => <option key={fw.id} value={fw.id}>{fw.shortName}</option>)}
+          </select>
         </div>
       </div>
 
       <div className="flex flex-1 min-h-0 relative z-0">
         {/* Table */}
         <div
-          className="overflow-auto transition-all duration-300"
+          className={`overflow-auto split-list${detailPanelOpen ? ' has-detail' : ''}`}
           style={{ width: detailPanelOpen ? `calc(100% - ${detailPanelWidth}px)` : '100%' }}
         >
           {controls.length === 0 ? (
@@ -791,7 +670,7 @@ const UserControls = () => {
                     key={control.controlId}
                     className={`hover:bg-blue-50 cursor-pointer ${selectedControlId === control.controlId ? 'bg-blue-100' : ''
                       }`}
-                    onClick={() => handleSelectControl(control)}
+                    {...openableRow(() => handleSelectControl(control))}
                   >
                     <td className="p-3" onClick={(e) => e.stopPropagation()}>
                       <input
@@ -894,29 +773,7 @@ const UserControls = () => {
                 </div>
               </div>
 
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  className={`px-3 py-1 rounded-md ${currentPage === 1
-                      ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                    }`}
-                >
-                  Previous
-                </button>
-                <span className="px-3 py-1 bg-blue-600 text-white rounded-md">{currentPage}</span>
-                <button
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages || totalPages === 0}
-                  className={`px-3 py-1 rounded-md ${currentPage === totalPages
-                      ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                    }`}
-                >
-                  Next
-                </button>
-              </div>
+              <Pagination page={currentPage} totalPages={totalPages} onChange={setCurrentPage} />
             </div>
           )}
         </div>
@@ -924,7 +781,7 @@ const UserControls = () => {
         {/* Detail Panel */}
         {detailPanelOpen && (
           <div
-            className="overflow-auto bg-gray-50 border-l relative flex-shrink-0"
+            className="overflow-auto bg-gray-50 border-l relative flex-shrink-0 split-detail"
             style={{ width: `${detailPanelWidth}px` }}
           >
             {/* Resize Handle */}
@@ -959,7 +816,7 @@ const UserControls = () => {
                       )}
                       <button
                         onClick={() => setDetailPanelOpen(false)}
-                        className="p-1.5 rounded-full hover:bg-gray-200 text-gray-500"
+                        className="btn-icon"
                         title="Close"
                       >
                         <X size={18} />
@@ -968,7 +825,7 @@ const UserControls = () => {
                         <>
                           {editMode ? (
                             <button
-                              className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white py-1 px-3 rounded-md"
+                              className="btn-terminal btn-terminal-primary"
                               onClick={() => setEditMode(false)}
                             >
                               <Save size={16} />
@@ -976,7 +833,7 @@ const UserControls = () => {
                             </button>
                           ) : (
                             <button
-                              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-1 px-3 rounded-md"
+                              className="btn-terminal"
                               onClick={() => setEditMode(true)}
                             >
                               <Edit size={16} />
@@ -988,13 +845,13 @@ const UserControls = () => {
                       {isCreating && (
                         <>
                           <button
-                            className="flex items-center gap-2 bg-gray-500 hover:bg-gray-600 text-white py-1 px-3 rounded-md"
+                            className="btn-terminal"
                             onClick={handleCancelCreate}
                           >
                             Cancel
                           </button>
                           <button
-                            className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white py-1 px-3 rounded-md"
+                            className="btn-terminal btn-terminal-primary"
                             onClick={handleSaveNewControl}
                           >
                             <Save size={16} />
