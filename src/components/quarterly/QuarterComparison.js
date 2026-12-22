@@ -1,18 +1,27 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  CHANGE,
   compareQuarters,
   getSubcategory,
   periodKey,
   periodLabel
 } from '../../utils/quarterlyProfile';
 import { formatScore } from '../../utils/scoringScale';
+import FilterGroup from '../ui/FilterGroup';
+import CategoryToggle, { useOpenRows } from './CategoryToggle';
 import ScoreChange, { statusOfDelta } from './ScoreChange';
 
-const scoreText = (score) => (score === null ? 'Not scored' : formatScore(score));
+const ALL = 'all';
+const COLUMNS = 6;
+
+const averageText = (score) => (score === null ? '\u2013' : formatScore(score));
+
+const Score = ({ value }) =>
+  value === null ? <span className="qp-muted">Not scored</span> : formatScore(value);
 
 const Notes = ({ notes, currentSubcategoryId }) =>
   notes.length === 0 ? (
-    <span className="qp-muted">No commentary</span>
+    <p className="qp-muted">No commentary</p>
   ) : (
     notes.map((note) => (
       <p key={note.period} className="qp-note">
@@ -25,49 +34,73 @@ const Notes = ({ notes, currentSubcategoryId }) =>
     ))
   );
 
-const RollUpCells = ({ result }) => (
-  <>
-    <td className="qp-num">{result.from === null ? '\u2013' : formatScore(result.from)}</td>
-    <td className="qp-num">{result.to === null ? '\u2013' : formatScore(result.to)}</td>
+const RollUpRow = ({ name, result }) => (
+  <tr className="qp-group">
+    <th scope="row">{name}</th>
+    <td className="qp-wide" />
+    <td className="qp-num">{averageText(result.from)}</td>
+    <td className="qp-num">{averageText(result.to)}</td>
     <td><ScoreChange status={statusOfDelta(result.delta)} delta={result.delta} /></td>
-    <td className="qp-muted">{result.comparable} of {result.total} comparable</td>
-  </>
+    <td className="qp-wide qp-muted">{result.comparable} of {result.total} comparable</td>
+  </tr>
 );
 
-const ComparisonRow = ({ row }) => {
-  const reselected = row.from.subcategoryId !== row.to.subcategoryId;
+const ComparisonRow = ({ row, isOpen, onToggle }) => {
+  const { category, from, to, notes } = row;
+  const detailId = `qp-compare-${category.id.replace('.', '-')}`;
+  const reselected = row.status === CHANGE.RESELECTED;
+
   return (
-    <tr>
-      <th scope="row" className="qp-cell-category">
-        <span className="qp-id">{row.category.id}</span>
-        <span className="qp-name">{row.category.name}</span>
-        <span className="qp-description">
+    <>
+      <tr className={isOpen ? 'is-open' : undefined}>
+        <th scope="row">
+          <CategoryToggle
+            category={category}
+            isOpen={isOpen}
+            detailId={detailId}
+            hasCommentary={notes.length > 0}
+            onToggle={onToggle}
+          />
+        </th>
+        <td className="qp-wide">
           {reselected ? (
-            <>
-              Subcategory changed from {row.from.subcategoryId} to {row.to.subcategoryId}:{' '}
-              {getSubcategory(row.to.subcategoryId).description}
-            </>
+            <span className="qp-reselected">{from.subcategoryId} to {to.subcategoryId}</span>
           ) : (
-            <>{row.to.subcategoryId}: {getSubcategory(row.to.subcategoryId).description}</>
+            to.subcategoryId
           )}
-        </span>
-      </th>
-      <td className="qp-num">
-        {scoreText(row.from.score)}
-        {reselected && <span className="qp-muted qp-block">{row.from.subcategoryId}</span>}
-      </td>
-      <td className="qp-num">
-        {scoreText(row.to.score)}
-        {reselected && <span className="qp-muted qp-block">{row.to.subcategoryId}</span>}
-      </td>
-      <td><ScoreChange status={row.status} delta={row.delta} /></td>
-      <td className="qp-cell-notes"><Notes notes={row.notes} currentSubcategoryId={row.to.subcategoryId} /></td>
-    </tr>
+        </td>
+        <td className="qp-num"><Score value={from.score} /></td>
+        <td className="qp-num"><Score value={to.score} /></td>
+        <td><ScoreChange status={row.status} delta={row.delta} /></td>
+        <td className="qp-wide qp-truncate">
+          {notes.length > 0 && <span title={notes[0].text}>{notes[0].text}</span>}
+        </td>
+      </tr>
+      {isOpen && (
+        <tr id={detailId} className="qp-detail">
+          <td colSpan={COLUMNS}>
+            <div className="qp-detail-grid">
+              <div>
+                <h3 className="qp-label">Assessed subcategory</h3>
+                <p>
+                  {reselected && `Subcategory changed from ${from.subcategoryId} to ${to.subcategoryId}. `}
+                  <strong>{to.subcategoryId}</strong> {getSubcategory(to.subcategoryId).description}
+                </p>
+              </div>
+              <div>
+                <h3 className="qp-label">Commentary</h3>
+                <Notes notes={notes} currentSubcategoryId={to.subcategoryId} />
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
   );
 };
 
 const PeriodSelect = ({ id, label, quarters, value, otherValue, onChange }) => (
-  <div>
+  <div className="qp-inline-field">
     <label className="qp-label" htmlFor={id}>{label}</label>
     <select id={id} className="qp-input" value={value} onChange={(e) => onChange(e.target.value)}>
       {quarters.map((q) => (
@@ -80,6 +113,7 @@ const PeriodSelect = ({ id, label, quarters, value, otherValue, onChange }) => (
 );
 
 const QuarterComparison = ({ profile, from, to, onPeriodsChange }) => {
+  const [filter, setFilter] = useState(ALL);
   const result = compareQuarters(profile.quarters, from, to);
   const fromKey = periodKey(result.from);
   const toKey = periodKey(result.to);
@@ -87,88 +121,106 @@ const QuarterComparison = ({ profile, from, to, onPeriodsChange }) => {
   const toLabel = periodLabel(result.to);
   const { overall, counts } = result;
 
+  const isShown = (row) => filter === ALL || row.status === filter;
+  const shownIds = result.functions.flatMap((fn) => fn.rows.filter(isShown).map((row) => row.category.id));
+  const rows = useOpenRows(shownIds);
+
   return (
     <div className="qp-stack">
-      <div className="qp-form">
-        <PeriodSelect
-          id="qp-from"
-          label="From"
-          quarters={profile.quarters}
-          value={fromKey}
-          otherValue={toKey}
-          onChange={(key) => onPeriodsChange(key, toKey)}
-        />
-        <PeriodSelect
-          id="qp-to"
-          label="To"
-          quarters={profile.quarters}
-          value={toKey}
-          otherValue={fromKey}
-          onChange={(key) => onPeriodsChange(fromKey, key)}
-        />
-      </div>
-
-      <div className="card qp-panel">
-        <div className="qp-summary">
-          <div>
-            <div className="terminal-kpi-label">Overall, {fromLabel} to {toLabel}</div>
-            <div className="qp-figure">
-              {overall.delta === null
-                ? 'Nothing to compare'
-                : `${formatScore(overall.from)} \u2192 ${formatScore(overall.to)}`}
-            </div>
+      <div className="card qp-compare-summary">
+        <div className="qp-periods">
+          <PeriodSelect
+            id="qp-from"
+            label="From"
+            quarters={profile.quarters}
+            value={fromKey}
+            otherValue={toKey}
+            onChange={(key) => onPeriodsChange(key, toKey)}
+          />
+          <PeriodSelect
+            id="qp-to"
+            label="To"
+            quarters={profile.quarters}
+            value={toKey}
+            otherValue={fromKey}
+            onChange={(key) => onPeriodsChange(fromKey, key)}
+          />
+        </div>
+        <div>
+          <div className="terminal-kpi-label">Overall, {fromLabel} to {toLabel}</div>
+          <div className="qp-figure">
+            {overall.delta === null
+              ? 'Nothing to compare'
+              : `${formatScore(overall.from)} \u2192 ${formatScore(overall.to)}`}{' '}
             {overall.delta !== null && (
               <ScoreChange status={statusOfDelta(overall.delta)} delta={overall.delta} />
             )}
           </div>
-          <dl className="qp-counts">
-            <div><dt>Improved</dt><dd>{counts.up}</dd></div>
-            <div><dt>Declined</dt><dd>{counts.down}</dd></div>
-            <div><dt>No change</dt><dd>{counts.same}</dd></div>
-            <div><dt>Subcategory changed</dt><dd>{counts.reselected}</dd></div>
-            <div><dt>Missing a score</dt><dd>{counts.unscored}</dd></div>
-          </dl>
+          {overall.comparable < overall.total && (
+            <p className="qp-muted">
+              Averages the {overall.comparable} of {overall.total} categories scored in both quarters
+              against the same subcategory.
+            </p>
+          )}
         </div>
-        <h2 className="qp-heading">What changed</h2>
-        <Notes notes={result.notes} />
+        <div className="qp-summary-commentary">
+          <h2 className="qp-label">What changed</h2>
+          <Notes notes={result.notes} />
+        </div>
       </div>
 
-      {overall.comparable < overall.total && (
-        <p className="callout callout-info qp-callout">
-          Averages here use the {overall.comparable} of {overall.total} categories scored in both
-          quarters against the same subcategory, so they can differ from each quarter&apos;s own average.
-        </p>
-      )}
+      <div className="qp-table-tools">
+        <FilterGroup
+          label="Show categories"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { id: ALL, label: 'All', count: overall.total },
+            { id: CHANGE.UP, label: 'Improved', count: counts.up },
+            { id: CHANGE.DOWN, label: 'Declined', count: counts.down },
+            { id: CHANGE.SAME, label: 'No change', count: counts.same },
+            { id: CHANGE.RESELECTED, label: 'Subcategory changed', count: counts.reselected },
+            { id: CHANGE.UNSCORED, label: 'Missing a score', count: counts.unscored }
+          ]}
+        />
+        <button type="button" className="btn-terminal" onClick={rows.toggleAll}>
+          {rows.allOpen ? 'Collapse all' : 'Expand all'}
+        </button>
+      </div>
 
-      <div className="card qp-table-wrap">
+      <div className="card qp-table-card">
         <table className="table-professional qp-table qp-table-comparison">
           <caption className="sr-only">
             {profile.company} scores, {fromLabel} compared with {toLabel}
           </caption>
           <thead>
             <tr>
-              <th scope="col">Category and subcategory</th>
-              <th scope="col">{fromLabel}</th>
-              <th scope="col">{toLabel}</th>
-              <th scope="col">Change</th>
-              <th scope="col">Commentary</th>
+              <th scope="col" className="qp-col-category">Category</th>
+              <th scope="col" className="qp-wide qp-col-subcategory">Subcategory</th>
+              <th scope="col" className="qp-col-figure">{fromLabel}</th>
+              <th scope="col" className="qp-col-figure">{toLabel}</th>
+              <th scope="col" className="qp-col-change">Change</th>
+              <th scope="col" className="qp-wide">Commentary</th>
             </tr>
           </thead>
-          <tbody>
-            <tr className="qp-group">
-              <th scope="row">Overall</th>
-              <RollUpCells result={overall} />
-            </tr>
-          </tbody>
-          {result.functions.map((fn) => (
-            <tbody key={fn.id}>
-              <tr className="qp-group">
-                <th scope="row">{fn.name} ({fn.id})</th>
-                <RollUpCells result={fn} />
-              </tr>
-              {fn.rows.map((row) => <ComparisonRow key={row.category.id} row={row} />)}
-            </tbody>
-          ))}
+          {filter === ALL && <tbody><RollUpRow name="Overall" result={overall} /></tbody>}
+          {result.functions.map((fn) => {
+            const shown = fn.rows.filter(isShown);
+            if (shown.length === 0) return null;
+            return (
+              <tbody key={fn.id}>
+                <RollUpRow name={`${fn.name} (${fn.id})`} result={fn} />
+                {shown.map((row) => (
+                  <ComparisonRow
+                    key={row.category.id}
+                    row={row}
+                    isOpen={rows.isOpen(row.category.id)}
+                    onToggle={() => rows.toggle(row.category.id)}
+                  />
+                ))}
+              </tbody>
+            );
+          })}
         </table>
       </div>
     </div>

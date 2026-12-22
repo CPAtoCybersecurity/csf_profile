@@ -356,10 +356,6 @@ const useRequirementsStore = create(
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-
-        // Track export for backup reminder system
-        const { updateLastExportDate } = require('../utils/backupTracking');
-        updateLastExportDate();
       },
 
       // Export requirements to Confluence Database format
@@ -429,14 +425,6 @@ const useRequirementsStore = create(
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-
-        // Track export for backup reminder system
-        try {
-          const { updateLastExportDate } = require('../utils/backupTracking');
-          updateLastExportDate();
-        } catch (e) {
-          // Backup tracking not available
-        }
       }
     }),
     {

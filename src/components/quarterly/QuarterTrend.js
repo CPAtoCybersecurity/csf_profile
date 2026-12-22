@@ -57,7 +57,7 @@ const AverageCell = ({ summary }) => (
   <td className="qp-num">
     {summary.average === null ? '\u2013' : formatScore(summary.average)}
     {summary.scored < summary.total && (
-      <span className="qp-muted qp-block">{summary.scored} of {summary.total} scored</span>
+      <span className="qp-muted"> {summary.scored} of {summary.total} scored</span>
     )}
   </td>
 );
@@ -73,7 +73,7 @@ const QuarterTrend = ({ profile }) => {
     <div className="qp-stack">
       <div className="card qp-panel">
         <h2 className="qp-heading">Average score by quarter</h2>
-        <ResponsiveContainer width="100%" height={340}>
+        <ResponsiveContainer width="100%" height={300}>
           <LineChart data={rows} margin={{ top: 10, right: 30, left: 0, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border-color)" />
             <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} tickLine={false} />
@@ -165,7 +165,7 @@ const QuarterTrend = ({ profile }) => {
                       <td key={column.key} className="qp-num">
                         {entry.score ?? <span className="qp-muted">Not scored</span>}
                         {column.reselected.includes(category.id) && (
-                          <span className="qp-reselected qp-block">Changed to {entry.subcategoryId}</span>
+                          <span className="qp-reselected">Changed to {entry.subcategoryId}</span>
                         )}
                       </td>
                     );

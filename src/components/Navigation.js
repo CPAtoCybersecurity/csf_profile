@@ -1,14 +1,18 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import useFocusTrap from '../hooks/useFocusTrap';
 import useUserStore from '../stores/userStore';
 import {
   LayoutDashboard,
+  ListChecks,
+  GitCompareArrows,
+  LineChart,
   Users,
   FileText,
   Award,
   FileArchive,
   ClipboardList,
-  CalendarRange,
+  Home,
   Gauge,
   Server,
   Shield,
@@ -22,16 +26,23 @@ import {
 
 // Single source of truth for the nav — used by BOTH the sidebar rail and the
 // (<1024px) drawer so every route stays reachable in both.
-const NAV_GROUPS = [
+export const NAV_GROUPS = [
   {
-    title: 'Assessment',
+    title: 'Quarterly profile',
     items: [
-      // "/" also renders the Dashboard, so the Dashboard link highlights there too
-      { to: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard, matchRoot: true },
+      { to: '/', label: 'Overview', Icon: Home },
+      { to: '/quarterly', view: 'assess', label: 'Assess', Icon: ListChecks },
+      { to: '/quarterly?view=compare', view: 'compare', label: 'Compare', Icon: GitCompareArrows },
+      { to: '/quarterly?view=trend', view: 'trend', label: 'Trend', Icon: LineChart },
+    ],
+  },
+  {
+    title: 'Detailed assessment',
+    items: [
+      { to: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
       { to: '/requirements', label: 'Requirements', Icon: FileText },
       { to: '/controls', label: 'Controls', Icon: Shield },
       { to: '/assessments', label: 'Assessments', Icon: ClipboardList },
-      { to: '/quarterly', label: 'Quarterly Profile', Icon: CalendarRange },
       { to: '/metrics', label: 'Metrics', Icon: Gauge },
     ],
   },
@@ -57,35 +68,35 @@ const NAV_GROUPS = [
   },
 ];
 
-const linkStyle = { textDecoration: 'none' };
+/** The nav group and item for a location. Quarterly views share one path. */
+export const findNavItem = ({ pathname, search }) => {
+  const view = new URLSearchParams(search).get('view') || 'assess';
+  for (const group of NAV_GROUPS) {
+    const item = group.items.find(
+      (candidate) =>
+        candidate.to.split('?')[0] === pathname && (!candidate.view || candidate.view === view)
+    );
+    if (item) return { group, item };
+  }
+  return null;
+};
 
-const NavItem = ({ item, forceActive = false, onNavigate }) => (
-  <NavLink
-    to={item.to}
-    end={item.end}
-    style={linkStyle}
-    onClick={onNavigate}
-    className={({ isActive }) =>
-      `app-nav-item${(isActive || forceActive) ? ' is-active' : ''}`
-    }
-  >
-    <item.Icon size={16} className="app-nav-icon" />
-    <span>{item.label}</span>
-  </NavLink>
-);
-
-const NavGroups = ({ pathname, onNavigate }) => (
+const NavGroups = ({ current, onNavigate }) => (
   <>
     {NAV_GROUPS.map((group) => (
-      <div key={group.title} className="app-nav-group">
-        <div className="app-nav-group-title">{group.title}</div>
+      <div key={group.title} className="app-nav-group" role="group" aria-label={group.title}>
+        <div className="app-nav-group-title" aria-hidden="true">{group.title}</div>
         {group.items.map((item) => (
-          <NavItem
+          <Link
             key={item.to}
-            item={item}
-            forceActive={Boolean(item.matchRoot) && pathname === '/'}
-            onNavigate={onNavigate}
-          />
+            to={item.to}
+            onClick={onNavigate}
+            className={`app-nav-item${item === current ? ' is-active' : ''}`}
+            aria-current={item === current ? 'page' : undefined}
+          >
+            <item.Icon size={16} className="app-nav-icon" aria-hidden="true" />
+            <span>{item.label}</span>
+          </Link>
         ))}
       </div>
     ))}
@@ -94,16 +105,16 @@ const NavGroups = ({ pathname, onNavigate }) => (
 
 // Who comments and audit-log entries are attributed to. Honor-system by
 // design — the app has no authentication; this is a directory pick.
-const ActingUserSelect = () => {
+const ActingUserSelect = ({ id }) => {
   const users = useUserStore((state) => state.users);
   const currentUserId = useUserStore((state) => state.currentUserId);
   const setCurrentUser = useUserStore((state) => state.setCurrentUser);
 
   return (
     <div className="app-acting-user">
-      <label className="app-acting-user-label" htmlFor="acting-user-select">Acting as</label>
+      <label className="app-acting-user-label" htmlFor={id}>Acting as</label>
       <select
-        id="acting-user-select"
+        id={id}
         value={currentUserId ?? ''}
         onChange={(e) => {
           const raw = e.target.value;
@@ -125,7 +136,7 @@ const ActingUserSelect = () => {
 const Brand = () => (
   <div className="app-sidebar-brand">
     <div className="terminal-logo-disc">
-      <img src="/SC_Logo.png" alt="Simply Cyber shield" />
+      <img src="/SC_Logo.png" alt="" />
     </div>
     <div className="app-sidebar-brand-text">
       <span className="app-sidebar-brand-name">CSF Profile</span>
@@ -134,90 +145,71 @@ const Brand = () => (
   </div>
 );
 
+const Drawer = ({ current, onClose }) => {
+  const ref = useFocusTrap(onClose);
+  return (
+    <div
+      className="app-drawer-scrim"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        id="primary-nav-drawer"
+        ref={ref}
+        tabIndex={-1}
+        className="app-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation"
+      >
+        <button type="button" className="btn-icon app-drawer-close" onClick={onClose} aria-label="Close navigation">
+          <X size={18} aria-hidden="true" />
+        </button>
+        <Brand />
+        <nav className="app-sidebar-nav" aria-label="Primary">
+          <NavGroups current={current} onNavigate={onClose} />
+        </nav>
+        <ActingUserSelect id="acting-user-drawer" />
+      </div>
+    </div>
+  );
+};
+
 const Navigation = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const drawerRef = useRef(null);
-  const buttonRef = useRef(null);
-  const { pathname } = useLocation();
-
+  const location = useLocation();
+  const current = findNavItem(location)?.item;
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
-  // Close the drawer on route change.
   useEffect(() => {
-    setDrawerOpen(false);
-  }, [pathname]);
-
-  // Close on outside click and Escape while the drawer is open; restore focus.
-  useEffect(() => {
-    if (!drawerOpen) return undefined;
-
-    const handlePointerDown = (event) => {
-      if (
-        drawerRef.current && !drawerRef.current.contains(event.target) &&
-        buttonRef.current && !buttonRef.current.contains(event.target)
-      ) {
-        setDrawerOpen(false);
-      }
-    };
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setDrawerOpen(false);
-        if (buttonRef.current) buttonRef.current.focus();
-      }
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [drawerOpen]);
+    document.title = current ? `${current.label} | CSF Profile` : 'CSF Profile';
+  }, [current]);
 
   return (
     <>
-      {/* The rail — primary nav at >=1024px. Hidden below that, where the
-          drawer carries the same NAV_GROUPS. */}
-      <aside className="app-sidebar" aria-label="Primary">
+      {/* The rail: primary nav at 1024px and up. Below that the drawer carries
+          the same NAV_GROUPS. */}
+      <aside className="app-sidebar">
         <Brand />
-        <nav className="app-sidebar-nav">
-          <NavGroups pathname={pathname} />
+        <nav className="app-sidebar-nav" aria-label="Primary">
+          <NavGroups current={current} />
         </nav>
-        <ActingUserSelect />
+        <ActingUserSelect id="acting-user-select" />
       </aside>
 
-      {/* Drawer trigger — only visible below 1024px (see CSS). */}
       <button
         type="button"
-        ref={buttonRef}
         className="app-drawer-trigger"
         aria-expanded={drawerOpen}
-        aria-haspopup="menu"
-        aria-controls="primary-nav-drawer"
-        aria-label={drawerOpen ? 'Close navigation' : 'Open navigation'}
-        onClick={() => setDrawerOpen((o) => !o)}
+        aria-haspopup="dialog"
+        aria-label="Open navigation"
+        onClick={() => setDrawerOpen(true)}
       >
-        {drawerOpen ? <X size={18} /> : <Menu size={18} />}
+        <Menu size={18} aria-hidden="true" />
       </button>
 
-      {drawerOpen && (
-        <div className="app-drawer-scrim">
-          <div
-            id="primary-nav-drawer"
-            ref={drawerRef}
-            className="app-drawer"
-            role="menu"
-            aria-label="Primary navigation"
-          >
-            <Brand />
-            <nav className="app-sidebar-nav">
-              <NavGroups pathname={pathname} onNavigate={closeDrawer} />
-            </nav>
-            <ActingUserSelect />
-          </div>
-        </div>
-      )}
+      {drawerOpen && <Drawer current={current} onClose={closeDrawer} />}
     </>
   );
 };

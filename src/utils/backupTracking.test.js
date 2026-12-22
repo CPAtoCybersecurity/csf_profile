@@ -40,7 +40,7 @@ describe('Backup Tracking Utilities', () => {
 
     test('getLastExportDate retrieves stored date correctly', () => {
       const testDate = new Date('2026-01-01T12:00:00Z');
-      localStorage.setItem('csf_last_export_date', testDate.toISOString());
+      localStorage.setItem('csf_last_backup_date', testDate.toISOString());
       
       const retrievedDate = getLastExportDate();
       expect(retrievedDate).toEqual(testDate);
@@ -165,7 +165,7 @@ describe('Backup Tracking Utilities', () => {
     test('returns minutes for recent export', () => {
       const pastDate = new Date();
       pastDate.setMinutes(pastDate.getMinutes() - 5);
-      localStorage.setItem('csf_last_export_date', pastDate.toISOString());
+      localStorage.setItem('csf_last_backup_date', pastDate.toISOString());
       
       const result = getTimeSinceLastExport();
       expect(result).toMatch(/5 minutes? ago/);
@@ -174,7 +174,7 @@ describe('Backup Tracking Utilities', () => {
     test('returns hours for export within 24 hours', () => {
       const pastDate = new Date();
       pastDate.setHours(pastDate.getHours() - 3);
-      localStorage.setItem('csf_last_export_date', pastDate.toISOString());
+      localStorage.setItem('csf_last_backup_date', pastDate.toISOString());
       
       const result = getTimeSinceLastExport();
       expect(result).toMatch(/3 hours? ago/);
@@ -183,7 +183,7 @@ describe('Backup Tracking Utilities', () => {
     test('returns days for export within 30 days', () => {
       const pastDate = new Date();
       pastDate.setDate(pastDate.getDate() - 5);
-      localStorage.setItem('csf_last_export_date', pastDate.toISOString());
+      localStorage.setItem('csf_last_backup_date', pastDate.toISOString());
       
       const result = getTimeSinceLastExport();
       expect(result).toMatch(/5 days? ago/);
@@ -192,7 +192,7 @@ describe('Backup Tracking Utilities', () => {
     test('returns months for old export', () => {
       const pastDate = new Date();
       pastDate.setDate(pastDate.getDate() - 60);
-      localStorage.setItem('csf_last_export_date', pastDate.toISOString());
+      localStorage.setItem('csf_last_backup_date', pastDate.toISOString());
       
       const result = getTimeSinceLastExport();
       expect(result).toMatch(/2 months? ago/);
@@ -207,7 +207,7 @@ describe('Backup Tracking Utilities', () => {
     test('returns "success" for export within 7 days', () => {
       const pastDate = new Date();
       pastDate.setDate(pastDate.getDate() - 3);
-      localStorage.setItem('csf_last_export_date', pastDate.toISOString());
+      localStorage.setItem('csf_last_backup_date', pastDate.toISOString());
       
       expect(getBackupWarningLevel()).toBe('success');
     });
@@ -215,7 +215,7 @@ describe('Backup Tracking Utilities', () => {
     test('returns "warning" for export between 7 and 30 days', () => {
       const pastDate = new Date();
       pastDate.setDate(pastDate.getDate() - 15);
-      localStorage.setItem('csf_last_export_date', pastDate.toISOString());
+      localStorage.setItem('csf_last_backup_date', pastDate.toISOString());
       
       expect(getBackupWarningLevel()).toBe('warning');
     });
@@ -223,7 +223,7 @@ describe('Backup Tracking Utilities', () => {
     test('returns "danger" for export over 30 days ago', () => {
       const pastDate = new Date();
       pastDate.setDate(pastDate.getDate() - 45);
-      localStorage.setItem('csf_last_export_date', pastDate.toISOString());
+      localStorage.setItem('csf_last_backup_date', pastDate.toISOString());
       
       expect(getBackupWarningLevel()).toBe('danger');
     });

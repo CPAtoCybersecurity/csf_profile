@@ -34,21 +34,27 @@ const AddQuarterForm = ({ profile, onAdded, onCancel }) => {
   };
 
   return (
-    <form className="qp-form" onSubmit={handleSubmit} noValidate>
-      <PeriodFields
-        idPrefix="qp-add"
-        year={period.year}
-        quarter={period.quarter}
-        onYearChange={(year) => setPeriod((p) => ({ ...p, year }))}
-        onQuarterChange={(quarter) => setPeriod((p) => ({ ...p, quarter }))}
-      />
-      <button type="submit" className="btn-terminal btn-terminal-primary">Add quarter</button>
-      <button type="button" className="btn-terminal" onClick={onCancel}>Cancel</button>
-      {source && (
-        <p className="qp-muted qp-form-note">
-          Uses the subcategories selected in {periodLabel(source)}. Scores and commentary start blank.
-        </p>
-      )}
+    <form onSubmit={handleSubmit} noValidate>
+      <div className="dialog-body">
+        <div className="qp-fields">
+          <PeriodFields
+            idPrefix="qp-add"
+            year={period.year}
+            quarter={period.quarter}
+            onYearChange={(year) => setPeriod((p) => ({ ...p, year }))}
+            onQuarterChange={(quarter) => setPeriod((p) => ({ ...p, quarter }))}
+          />
+        </div>
+        {source && (
+          <p className="qp-muted">
+            Uses the subcategories selected in {periodLabel(source)}. Scores and commentary start blank.
+          </p>
+        )}
+      </div>
+      <div className="dialog-footer">
+        <button type="button" className="btn-terminal" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn-terminal btn-terminal-primary">Add quarter</button>
+      </div>
     </form>
   );
 };

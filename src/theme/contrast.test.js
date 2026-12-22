@@ -146,6 +146,12 @@ const pairs = [
   ['dark', '--on-header-accent on chrome', 'var(--on-header-accent)', darkSurfaces.header],
   ['dark', '--on-header-muted on chrome', 'var(--on-header-muted)', darkSurfaces.header],
 
+  // Filled accent controls: primary buttons and selected segments, at rest and hovered.
+  ['light', '--on-accent on accent fill', 'var(--on-accent)', resolve('var(--accent)', LIGHT_VARS)],
+  ['light', '--on-accent on hovered accent fill', 'var(--on-accent)', resolve('var(--accent-strong)', LIGHT_VARS)],
+  ['dark', '--on-accent on accent fill', 'var(--on-accent)', resolve('var(--accent)', DARK_VARS)],
+  ['dark', '--on-accent on hovered accent fill', 'var(--on-accent)', resolve('var(--accent-strong)', DARK_VARS)],
+
   // Shortcut chips render --accent on the overlay body, which is the page surface.
   ['light', 'kbd chip in overlay body', 'var(--accent)', lightSurfaces.base],
   ['dark', 'kbd chip in overlay body', 'var(--accent)', darkSurfaces.base],

@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import useQuarterlyProfileStore from '../../stores/quarterlyProfileStore';
 import {
+  CHANGE,
+  CSF_CATEGORIES,
   CSF_FUNCTIONS,
   MAX_SCORE,
   MIN_SCORE,
@@ -13,78 +15,163 @@ import {
   summarizeQuarter
 } from '../../utils/quarterlyProfile';
 import { formatScore } from '../../utils/scoringScale';
+import FilterGroup from '../ui/FilterGroup';
+import { confirmAction } from '../ui/confirm';
+import CategoryToggle, { useOpenRows } from './CategoryToggle';
 import ScoreChange from './ScoreChange';
 
 const SCORES = Array.from({ length: MAX_SCORE - MIN_SCORE + 1 }, (_, i) => MIN_SCORE + i);
+const ALL = 'all';
+const NOT_SCORED = 'unscored';
 
-const EntryRow = ({ category, entry, previous, previousLabel, onChange }) => {
-  const handleSelection = (subcategoryId) => {
+const unscoredIds = (quarter) =>
+  CSF_CATEGORIES.filter(({ id }) => quarter.entries[id].score === null).map(({ id }) => id);
+
+const EntryDetail = ({ id, category, entry, previous, previousLabel, columns, onChange, commentaryRef }) => {
+  const subcategory = getSubcategory(entry.subcategoryId);
+
+  const handleSelection = async (subcategoryId) => {
     const hasContent = entry.score !== null || entry.commentary.trim() !== '';
-    if (
-      hasContent &&
-      !window.confirm(
-        `Switch ${category.id} to ${subcategoryId}? The score and commentary for ${entry.subcategoryId} in this quarter will be cleared.`
-      )
-    ) {
-      return;
+    if (hasContent) {
+      const confirmed = await confirmAction({
+        title: `Switch ${category.id} to ${subcategoryId}?`,
+        message: `The score and commentary for ${entry.subcategoryId} in this quarter will be cleared.`,
+        confirmLabel: 'Switch and clear'
+      });
+      if (!confirmed) return;
     }
     onChange({ subcategoryId });
   };
 
   return (
-    <tr>
-      <th scope="row" className="qp-cell-category">
-        <span className="qp-id">{category.id}</span>
-        <span className="qp-name">{category.name}</span>
-      </th>
-      <td data-label="Selected subcategory" className="qp-cell-selection">
-        <select
-          className="qp-input"
-          aria-label={`${category.id} selected subcategory`}
-          value={entry.subcategoryId}
-          onChange={(e) => handleSelection(e.target.value)}
-        >
-          {category.subcategories.map((s) => (
-            <option key={s.id} value={s.id}>{s.id}: {s.description}</option>
-          ))}
-        </select>
-        <p className="qp-description">{getSubcategory(entry.subcategoryId).description}</p>
-      </td>
-      <td data-label="Score" className="qp-cell-score">
-        <select
-          className="qp-input"
-          aria-label={`${entry.subcategoryId} score`}
-          value={entry.score ?? ''}
-          onChange={(e) => onChange({ score: e.target.value === '' ? null : Number(e.target.value) })}
-        >
-          <option value="">Not scored</option>
-          {SCORES.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
-      </td>
-      {previous && (
-        <td data-label={`Since ${previousLabel}`} className="qp-cell-change">
-          <ScoreChange {...compareEntries(previous, entry)} />
-          <span className="qp-muted qp-block">
-            {previous.subcategoryId !== entry.subcategoryId && `${previous.subcategoryId}: `}
-            {previous.score === null ? 'was not scored' : `was ${previous.score}`}
-          </span>
-        </td>
-      )}
-      <td data-label="Commentary" className="qp-cell-commentary">
-        <textarea
-          className="qp-input"
-          rows={2}
-          aria-label={`${entry.subcategoryId} commentary`}
-          placeholder="What improved or changed?"
-          value={entry.commentary}
-          onChange={(e) => onChange({ commentary: e.target.value })}
-        />
+    <tr id={id} className="qp-detail">
+      <td colSpan={columns}>
+        <div className="qp-detail-grid">
+          <div>
+            <label className="qp-label" htmlFor={`${id}-subcategory`}>Assessed subcategory</label>
+            <select
+              id={`${id}-subcategory`}
+              className="qp-input"
+              aria-label={`${category.id} selected subcategory`}
+              value={entry.subcategoryId}
+              onChange={(e) => handleSelection(e.target.value)}
+            >
+              {category.subcategories.map((s) => (
+                <option key={s.id} value={s.id}>{s.id}: {s.description}</option>
+              ))}
+            </select>
+            <p className="qp-description">{subcategory.description}</p>
+          </div>
+          <div>
+            <label className="qp-label" htmlFor={`${id}-commentary`}>Commentary</label>
+            <textarea
+              id={`${id}-commentary`}
+              ref={commentaryRef}
+              className="qp-input"
+              rows={3}
+              aria-label={`${entry.subcategoryId} commentary`}
+              placeholder="What improved or changed?"
+              value={entry.commentary}
+              onChange={(e) => onChange({ commentary: e.target.value })}
+            />
+            {previous?.commentary.trim() && (
+              <p className="qp-description qp-note">
+                <strong>
+                  {previousLabel}
+                  {previous.subcategoryId !== entry.subcategoryId && ` (${previous.subcategoryId})`}
+                </strong>{' '}
+                {previous.commentary.trim()}
+              </p>
+            )}
+          </div>
+        </div>
       </td>
     </tr>
   );
 };
 
-const QuarterScoring = ({ profile, quarter }) => {
+const EntryRow = ({ category, entry, previous, previousLabel, columns, isOpen, onToggle, onOpen, scrollOnMount, onChange }) => {
+  const detailId = `qp-detail-${category.id.replace('.', '-')}`;
+  const rowRef = useRef(null);
+  const commentaryRef = useRef(null);
+  const [wantsCommentary, setWantsCommentary] = useState(false);
+  const commentary = entry.commentary.trim();
+  const change = previous && compareEntries(previous, entry);
+
+  useEffect(() => {
+    if (scrollOnMount) rowRef.current.scrollIntoView?.({ block: 'center' });
+  }, [scrollOnMount]);
+
+  useEffect(() => {
+    if (!wantsCommentary || !isOpen) return;
+    commentaryRef.current.focus();
+    setWantsCommentary(false);
+  }, [wantsCommentary, isOpen]);
+
+  return (
+    <>
+      <tr ref={rowRef} className={isOpen ? 'is-open' : undefined}>
+        <th scope="row">
+          <CategoryToggle
+            category={category}
+            isOpen={isOpen}
+            detailId={detailId}
+            hasCommentary={Boolean(commentary)}
+            onToggle={onToggle}
+          />
+        </th>
+        <td className="qp-wide qp-truncate" title={getSubcategory(entry.subcategoryId).description}>
+          <strong>{entry.subcategoryId}</strong>{' '}
+          <span className="qp-muted">{getSubcategory(entry.subcategoryId).description}</span>
+        </td>
+        <td>
+          <select
+            className={`qp-input qp-score${entry.score === null ? ' is-empty' : ''}`}
+            aria-label={`${entry.subcategoryId} score`}
+            value={entry.score ?? ''}
+            onChange={(e) => onChange({ score: e.target.value === '' ? null : Number(e.target.value) })}
+          >
+            <option value="">Not scored</option>
+            {SCORES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </td>
+        {previous && (
+          <td className="qp-cell-change">
+            {change.status !== CHANGE.UNSCORED && <ScoreChange {...change} />}{' '}
+            <span className="qp-muted">{previous.score === null ? 'was not scored' : `was ${previous.score}`}</span>
+          </td>
+        )}
+        <td className="qp-wide">
+          <button
+            type="button"
+            className={`qp-commentary-preview${commentary ? '' : ' is-empty'}`}
+            aria-label={`${commentary ? 'Edit' : 'Add'} ${entry.subcategoryId} commentary${commentary ? `: ${commentary}` : ''}`}
+            onClick={() => {
+              onOpen();
+              setWantsCommentary(true);
+            }}
+          >
+            {commentary || 'Add commentary'}
+          </button>
+        </td>
+      </tr>
+      {isOpen && (
+        <EntryDetail
+          id={detailId}
+          category={category}
+          entry={entry}
+          previous={previous}
+          previousLabel={previousLabel}
+          columns={columns}
+          onChange={onChange}
+          commentaryRef={commentaryRef}
+        />
+      )}
+    </>
+  );
+};
+
+const QuarterScoring = ({ profile, quarter, initialCategory, initialFilter }) => {
   const updateEntry = useQuarterlyProfileStore((state) => state.updateEntry);
   const setQuarterCommentary = useQuarterlyProfileStore((state) => state.setQuarterCommentary);
 
@@ -93,74 +180,108 @@ const QuarterScoring = ({ profile, quarter }) => {
   const previousLabel = previous && periodLabel(previous);
   const summary = summarizeQuarter(quarter);
   const columns = previous ? 5 : 4;
+  const missing = unscoredIds(quarter);
+
+  // The filter keeps the rows it matched when it was chosen, so a row does not
+  // vanish the moment it gets a score.
+  const [filter, setFilter] = useState(initialFilter === NOT_SCORED && missing.length > 0 ? NOT_SCORED : ALL);
+  const [filteredIds, setFilteredIds] = useState(missing);
+  const isShown = ({ id }) => filter === ALL || filteredIds.includes(id);
+  const shownIds = CSF_CATEGORIES.filter(isShown).map(({ id }) => id);
+  const rows = useOpenRows(shownIds, initialCategory ? [initialCategory] : []);
+
+  const chooseFilter = (next) => {
+    setFilteredIds(missing);
+    setFilter(next);
+  };
 
   return (
     <div className="qp-stack">
-      <div className="card qp-panel">
-        <div className="qp-summary">
-          <div>
-            <div className="terminal-kpi-label">Overall score, {periodLabel(quarter)}</div>
-            <div className="qp-figure">
-              {summary.overall.average === null ? 'Not scored' : formatScore(summary.overall.average)}
-            </div>
+      <div className="card qp-assess-summary">
+        <div>
+          <div className="terminal-kpi-label">Overall score, {periodLabel(quarter)}</div>
+          <div className="qp-figure">
+            {summary.overall.average === null ? 'Not scored' : formatScore(summary.overall.average)}
           </div>
-          <div className="qp-progress">
-            <label htmlFor="qp-progress">
-              {summary.overall.scored} of {summary.overall.total} categories scored
-            </label>
-            <progress id="qp-progress" value={summary.overall.scored} max={summary.overall.total} />
-          </div>
-          <p className="qp-muted qp-summary-note">
-            1 is the lowest maturity and 10 the highest. Categories that are not scored are left out
-            of the averages. <Link to="/scoring">Scoring reference</Link>
+        </div>
+        <div className="qp-progress">
+          <label htmlFor="qp-progress">
+            {summary.overall.scored} of {summary.overall.total} categories scored
+          </label>
+          <progress id="qp-progress" value={summary.overall.scored} max={summary.overall.total} />
+          <p className="qp-muted">
+            1 is the lowest maturity, 10 the highest. <Link to="/scoring">Scoring reference</Link>
           </p>
         </div>
-        <label className="qp-label" htmlFor="qp-quarter-commentary">
-          Overall commentary for {periodLabel(quarter)}
-        </label>
-        <textarea
-          id="qp-quarter-commentary"
-          className="qp-input"
-          rows={3}
-          placeholder="What improved or changed this quarter?"
-          value={quarter.commentary}
-          onChange={(e) => setQuarterCommentary(profile.id, key, e.target.value)}
-        />
+        <div className="qp-summary-commentary">
+          <label className="qp-label" htmlFor="qp-quarter-commentary">
+            Overall commentary for {periodLabel(quarter)}
+          </label>
+          <textarea
+            id="qp-quarter-commentary"
+            className="qp-input"
+            rows={2}
+            placeholder="What improved or changed this quarter?"
+            value={quarter.commentary}
+            onChange={(e) => setQuarterCommentary(profile.id, key, e.target.value)}
+          />
+        </div>
       </div>
 
-      <div className="card qp-table-wrap">
+      <div className="qp-table-tools">
+        <FilterGroup
+          label="Show categories"
+          value={filter}
+          onChange={chooseFilter}
+          options={[
+            { id: ALL, label: 'All', count: CSF_CATEGORIES.length },
+            { id: NOT_SCORED, label: 'Not scored', count: missing.length }
+          ]}
+        />
+        <button type="button" className="btn-terminal" onClick={rows.toggleAll}>
+          {rows.allOpen ? 'Collapse all' : 'Expand all'}
+        </button>
+      </div>
+
+      <div className="card qp-table-card">
         <table className="table-professional qp-table qp-table-scoring">
           <caption className="sr-only">
             {profile.company} scores for {periodLabel(quarter)}
           </caption>
           <thead>
             <tr>
-              <th scope="col">Category</th>
-              <th scope="col">Selected subcategory</th>
-              <th scope="col">Score</th>
-              {previous && <th scope="col">Since {previousLabel}</th>}
-              <th scope="col">Commentary</th>
+              <th scope="col" className="qp-col-category">Category</th>
+              <th scope="col" className="qp-wide">Assessed subcategory</th>
+              <th scope="col" className="qp-col-score">Score</th>
+              {previous && <th scope="col" className="qp-col-change">Since {previousLabel}</th>}
+              <th scope="col" className="qp-wide">Commentary</th>
             </tr>
           </thead>
           {CSF_FUNCTIONS.map((fn) => {
+            const categories = fn.categories.filter(isShown);
+            if (categories.length === 0) return null;
             const { average, scored, total } = summary.functions[fn.id];
             return (
               <tbody key={fn.id}>
                 <tr className="qp-group">
-                  <th scope="rowgroup" colSpan={columns}>
-                    <span className="qp-group-name">{fn.name} ({fn.id})</span>
-                    <span className="qp-group-figure">
-                      {average === null ? 'Not scored' : `Average ${formatScore(average)}`}, {scored} of {total} scored
-                    </span>
-                  </th>
+                  <th scope="rowgroup">{fn.name} ({fn.id})</th>
+                  <td className="qp-wide qp-muted">{scored} of {total} scored</td>
+                  <td className="qp-num">{average === null ? '\u2013' : formatScore(average)}</td>
+                  {previous && <td />}
+                  <td className="qp-wide" />
                 </tr>
-                {fn.categories.map((category) => (
+                {categories.map((category) => (
                   <EntryRow
                     key={category.id}
                     category={category}
                     entry={quarter.entries[category.id]}
                     previous={previous?.entries[category.id]}
                     previousLabel={previousLabel}
+                    columns={columns}
+                    isOpen={rows.isOpen(category.id)}
+                    onToggle={() => rows.toggle(category.id)}
+                    onOpen={() => rows.openRow(category.id)}
+                    scrollOnMount={category.id === initialCategory}
                     onChange={(updates) => updateEntry(profile.id, key, category.id, updates)}
                   />
                 ))}
