@@ -13,10 +13,14 @@
  */
 
 import { createHash, timingSafeEqual } from "node:crypto";
+import { notionKeyLimiter } from "../utils/rateLimiter.js";
 
 export const ACCESS_KEY_HEADER = "X-Notion-Access-Key";
 
 const VALID_KEY = /^[\x21-\x7e]{20,}$/;
+// The README publishes this pair for trying the import against the mock.
+const DEMO_KEY = "try-the-notion-import";
+const DEMO_TOKEN = "mock-token";
 const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const PROXY_HEADER = /^(forwarded|via|x-real-ip|x-forwarded-.+)$/;
@@ -47,20 +51,23 @@ export const localOnly = (req, res, next) => {
 // Equal-length digests let timingSafeEqual compare keys of any length.
 const digest = (value) => createHash("sha256").update(value).digest();
 
+// The access key is typed into the browser, where the Notion token must never go.
+const isUsableKey = (key, token) =>
+  VALID_KEY.test(key) && key !== token && (key !== DEMO_KEY || token === DEMO_TOKEN);
+
 export const requireAccessKey = (req, res, next) => {
   const expected = process.env.NOTION_ACCESS_KEY?.trim() || "";
-  // The access key is typed into the browser, where the Notion token must never go.
-  if (!VALID_KEY.test(expected) || expected === process.env.NOTION_TOKEN?.trim()) {
+  if (!isUsableKey(expected, process.env.NOTION_TOKEN?.trim())) {
     return res.status(503).json({
-      error: "Set NOTION_ACCESS_KEY in .env to a random value of at least 20 characters that isn't your Notion token, then restart the backend.",
+      error: "Set NOTION_ACCESS_KEY in .env to a random value of at least 20 characters that isn't your Notion token or the README's demo key, then restart the backend.",
       code: "access_key_not_configured"
     });
   }
 
   if (timingSafeEqual(digest(req.get(ACCESS_KEY_HEADER) || ""), digest(expected))) return next();
 
-  return res.status(401).json({
+  return notionKeyLimiter(req, res, () => res.status(401).json({
     error: "Enter the access key from NOTION_ACCESS_KEY in the backend's .env file.",
     code: "access_key_required"
-  });
+  }));
 };

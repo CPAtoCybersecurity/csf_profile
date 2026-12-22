@@ -66,7 +66,9 @@ beforeEach(() => {
   useControlsStore.setState({ controls: [] });
   useUserStore.setState({ users: DEFAULT_USERS });
   useAuditLogStore.setState({ entries: [] });
-  useNotionStore.setState({ databaseId: 'db-1', mappings: {}, lastSyncs: {}, databases: [] });
+  useNotionStore.setState({
+    databaseId: 'db-1', mappings: {}, lastSyncs: {}, databases: [], status: useNotionStore.getInitialState().status
+  });
   useRequirementsStore.setState({
     requirements: ['GV.OC-01 Ex1', 'GV.OC-01 Ex2', 'DE.AE-02 Ex1'].map((id) => ({
       id, frameworkId: 'nist-csf-2.0', subcategoryId: id.split(' ')[0], subcategoryDescription: '', inScope: true
@@ -116,6 +118,17 @@ describe('connection', () => {
       expect(await screen.findByText(/was not accepted/)).toBeInTheDocument();
       expect(screen.getByLabelText('Access key')).toHaveAttribute('type', 'password');
       expect(window.sessionStorage).toHaveLength(0);
+    });
+
+    test('still asks for the key when failed attempts are being limited', async () => {
+      const answer = respond['/status'];
+      respond['/status'] = () => (sentKeys().at(-1) === KEY
+        ? answer()
+        : json({ error: 'Too many attempts without the right access key.', code: 'access_key_required' }, 429));
+      renderPage();
+      expect(await screen.findByText(/Too many attempts/)).toBeInTheDocument();
+      await submitKey(KEY);
+      expect(await screen.findByText(/Connected to Test workspace/)).toBeInTheDocument();
     });
 
     test('refuses a Notion token without sending or saving it', async () => {

@@ -7,7 +7,8 @@
  *
  * Run `npm run mock:notion` to serve the repository's Notion template on
  * port 4010, then start the backend with
- * NOTION_API_BASE_URL=http://localhost:4010 NOTION_TOKEN=mock-token.
+ * NOTION_API_BASE_URL=http://localhost:4010 NOTION_TOKEN=mock-token
+ * NOTION_ACCESS_KEY=try-the-notion-import, and enter that key in the app.
  */
 
 import { readFileSync } from "node:fs";

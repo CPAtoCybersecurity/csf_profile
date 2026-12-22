@@ -6,7 +6,7 @@ import { after, afterEach, before, beforeEach, describe, test } from "node:test"
 import express from "express";
 import notionRoutes from "../routes/notion.js";
 import { flattenProperty } from "../utils/notionProperties.js";
-import { notionLimiter } from "../utils/rateLimiter.js";
+import { notionKeyLimiter, notionLimiter } from "../utils/rateLimiter.js";
 import { MOCK_TOKEN, createMockNotion, database, select, templateDatabase, text, title, uuid } from "./mockNotion.js";
 
 const LARGE_DB = uuid(500);
@@ -62,6 +62,7 @@ beforeEach(async () => {
   console.error = (...args) => logged.push(JSON.stringify(args));
 
   notionLimiter.resetKey("127.0.0.1");
+  notionKeyLimiter.resetKey("127.0.0.1");
   const app = express();
   app.use("/api/notion", notionRoutes);
   apiServer = http.createServer(app);
@@ -234,11 +235,32 @@ describe("access", () => {
     assert.equal(mock.requests.length, 0);
   });
 
-  test("wrong keys count against the rate limit", async () => {
+  test("the README's demo key works only with the mock's token", async () => {
+    process.env.NOTION_ACCESS_KEY = "try-the-notion-import";
+    const headers = { ...DEFAULT_NGINX, [KEY_HEADER]: "try-the-notion-import" };
+    assert.equal((await rawGet(headers)).status, 200);
+    process.env.NOTION_TOKEN = "ntn_real_token";
+    const { status, body } = await rawGet(headers);
+    assert.equal(status, 503);
+    assert.equal(body.code, "access_key_not_configured");
+  });
+
+  test("limits failed attempts without locking out the right key", async () => {
+    const failures = [];
+    for (let i = 0; i < 32; i += 1) {
+      failures.push(await rawGet({ ...DEFAULT_NGINX, ...(i % 2 ? { [KEY_HEADER]: `guess-${i}` } : {}) }));
+    }
+    assert.deepEqual(failures.map(({ status }) => status), [...Array(30).fill(401), 429, 429]);
+    // The page shows its key form on this code, so a new tab can still sign in.
+    assert.ok(failures.every(({ body }) => body.code === "access_key_required"));
+    assert.equal((await rawGet({ ...DEFAULT_NGINX, [KEY_HEADER]: ACCESS_KEY })).status, 200);
+  });
+
+  test("requests with the right key have their own limit", async () => {
     const statuses = [];
-    for (let i = 0; i < 31; i += 1) statuses.push((await rawGet({ ...DEFAULT_NGINX, [KEY_HEADER]: `guess-${i}` })).status);
-    assert.equal(statuses[29], 401);
-    assert.equal(statuses[30], 429);
+    for (let i = 0; i < 31; i += 1) statuses.push((await rawGet({ ...DEFAULT_NGINX, [KEY_HEADER]: ACCESS_KEY })).status);
+    assert.deepEqual(statuses, [...Array(30).fill(200), 429]);
+    assert.equal((await rawGet(DEFAULT_NGINX)).status, 401);
   });
 
   test("refuses proxied requests and unknown hosts, even with the key", async () => {
@@ -298,6 +320,15 @@ describe("access", () => {
         }
       });
       assert.match(preflight.headers.get("access-control-allow-headers"), new RegExp(KEY_HEADER, "i"));
+
+      // Use up both the failed-attempt limit and the limit shared by all of /api.
+      const flood = async (path) => {
+        let last;
+        for (let i = 0; i < 55; i += 1) last = await fetch(`http://127.0.0.1:${port}${path}`);
+        return last.status;
+      };
+      assert.equal(await flood("/api/notion/status"), 429);
+      assert.equal(await flood("/api/ai/status"), 429);
       assert.equal((await rawGet({ Host: `localhost:${port}`, [KEY_HEADER]: ACCESS_KEY }, { port })).status, 200);
     } finally {
       child.kill();

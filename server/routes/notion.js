@@ -8,8 +8,7 @@ import { notionLimiter } from "../utils/rateLimiter.js";
 
 const router = express.Router();
 
-// The limiter comes first so that wrong keys count against it.
-router.use(localOnly, notionLimiter, requireAccessKey);
+router.use(localOnly, requireAccessKey, notionLimiter);
 
 // GET /api/notion/status — configured/connected flags and workspace name; no token material
 router.get("/status", getNotionStatus);

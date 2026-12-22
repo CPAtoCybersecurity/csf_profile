@@ -174,7 +174,7 @@ Security note: Passing `--password` on the command line may save it in your shel
 
 ### Environment Variables Configuration (Optional)
 
-The application uses an optional `.env` file for backend configuration. It holds two optional credentials, both used only by the backend: a Claude API key and a Notion token. Copy `.env.example` to `.env` to get started:
+The application uses an optional `.env` file for backend configuration. It holds three optional credentials: a Claude API key and a Notion token, both used only by the backend, and an access key that you make up and also enter in the browser to use the Notion import. Copy `.env.example` to `.env` to get started:
 
 ```bash
 cp .env.example .env
@@ -209,7 +209,7 @@ What to expect:
 - **Access:** the backend has no sign-in, so its Notion routes answer only requests that carry the access key. They also refuse requests that are clearly not from the same computer; see `NOTION_ALLOW_REMOTE` in `.env.example`.
 - The desktop app and static hosting have no backend, so the import doesn't work there.
 
-To try it without a Notion account, run `npm --prefix server run mock:notion`, then start the backend with `NOTION_API_BASE_URL=http://localhost:4010 NOTION_TOKEN=mock-token NOTION_ACCESS_KEY=try-the-notion-import`, and enter `try-the-notion-import` as the access key.
+To try it without a Notion account, run `npm --prefix server run mock:notion`, then start the backend with `NOTION_API_BASE_URL=http://localhost:4010 NOTION_TOKEN=mock-token NOTION_ACCESS_KEY=try-the-notion-import`, and enter `try-the-notion-import` as the access key. That key is public, so the backend accepts it only with the mock's token.
 
 **Recommended: Using a `.env` file (All platforms)**
 

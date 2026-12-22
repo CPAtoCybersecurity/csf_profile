@@ -64,13 +64,16 @@ app.get("/", (req, res) => {
   res.json({ message: "Welcome to the Express server!" });
 });
 
+// Before apiLimiter, which counts every caller behind a same-host proxy as one
+// IP. These routes have their own limits.
+app.use("/api/notion", notionRoutes);
+
 // Apply rate limiting
 // Standard limiter for all /api routes (50 req/15min)
 app.use("/api", apiLimiter);
 
 // Routes
 app.use("/api/ai", aiRoutes);
-app.use("/api/notion", notionRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
