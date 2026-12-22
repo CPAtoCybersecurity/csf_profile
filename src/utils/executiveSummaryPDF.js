@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import { applyPlugin } from 'jspdf-autotable';
-import { getScoringScale, isQuarterScored, isTooMuch, CMMI_LEVELS } from './scoringScale';
+import { averageScores, coverageText, getScoringScale, isTooMuch, CMMI_LEVELS } from './scoringScale';
 
 // jspdf-autotable v5 no longer patches jsPDF on import; without this the
 // doc.autoTable calls below throw and the export dies with only a toast.
@@ -155,49 +155,31 @@ export const generateExecutiveSummary = ({
     return {
       itemId,
       function: resolveFunction(itemId),
-      actualScore: qData.actualScore ?? 0,
-      targetScore: qData.targetScore ?? 0,
+      quarter: qData,
       gap: (qData.targetScore ?? 0) - (qData.actualScore ?? 0),
-      isScored: isQuarterScored(qData),
       linkedArtifacts: obs.linkedArtifacts || [],
     };
   });
 
-  // Overall score (average actual across all items)
-  const overallActual =
-    items.length > 0
-      ? +(items.reduce((s, i) => s + i.actualScore, 0) / items.length).toFixed(1)
-      : 0;
-  const overallTarget =
-    items.length > 0
-      ? +(items.reduce((s, i) => s + i.targetScore, 0) / items.length).toFixed(1)
-      : 0;
+  const averagesFor = (group) => {
+    const averages = averageScores(group.map((item) => item.quarter));
+    const round = (value) => (value === null ? null : +value.toFixed(1));
+    const actual = round(averages.actual);
+    const target = round(averages.target);
+    return { ...averages, actual, target, gap: averages.isComparable ? +(target - actual).toFixed(1) : null };
+  };
 
-  const hasScores = items.some((i) => i.isScored);
+  const overall = averagesFor(items);
+  const hasScores = overall.actual !== null;
 
-  // Function-level aggregates
-  const functionMap = {};
-  FUNCTION_ORDER.forEach((fn) => {
-    functionMap[fn] = { actualTotal: 0, targetTotal: 0, count: 0, isScored: false };
-  });
-  items.forEach((item) => {
-    const fn = item.function;
-    if (!functionMap[fn]) {
-      functionMap[fn] = { actualTotal: 0, targetTotal: 0, count: 0, isScored: false };
-    }
-    functionMap[fn].actualTotal += item.actualScore;
-    functionMap[fn].targetTotal += item.targetScore;
-    functionMap[fn].count++;
-    if (item.isScored) functionMap[fn].isScored = true;
-  });
+  const functionRows = FUNCTION_ORDER.map((fn) => ({
+    name: FUNCTION_SHORT[fn] || fn,
+    ...averagesFor(items.filter((item) => item.function === fn)),
+  })).filter((row) => row.total > 0);
 
-  const functionRows = FUNCTION_ORDER.map((fn) => {
-    const g = functionMap[fn] || { actualTotal: 0, targetTotal: 0, count: 0, isScored: false };
-    const actual = g.isScored ? +(g.actualTotal / g.count).toFixed(1) : null;
-    const target = g.count > 0 ? +(g.targetTotal / g.count).toFixed(1) : null;
-    const gap    = actual !== null && target !== null ? +(target - actual).toFixed(1) : null;
-    return { name: FUNCTION_SHORT[fn] || fn, actual, target, gap };
-  }).filter((r) => r.target !== null);
+  let noGapsText = 'No gaps identified for the selected quarter.';
+  if (!hasScores) noGapsText = 'Nothing was scored in the selected quarter.';
+  else if (overall.target === null) noGapsText = 'No targets are set for the selected quarter.';
 
   // Top 5 priority gaps
   const top5Gaps = [...items]
@@ -272,7 +254,7 @@ export const generateExecutiveSummary = ({
   doc.setFont('helvetica', 'bold');
   doc.text(
     hasScores
-      ? `Overall Maturity Score: ${overallActual} / ${scale}.0  —  ${scoreToLabel(overallActual, scale)}`
+      ? `Overall Maturity Score: ${overall.actual} / ${scale}.0  —  ${scoreToLabel(overall.actual, scale)}`
       : 'Overall Maturity Score: Not scored',
     pageWidth / 2,
     curY + 9,
@@ -283,7 +265,11 @@ export const generateExecutiveSummary = ({
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(37, 99, 235); // blue-600
   doc.text(
-    `Target: ${overallTarget} / ${scale}.0  |  Gap to target: ${hasScores ? Math.max(0, overallTarget - overallActual).toFixed(1) : '—'}  |  ${items.length} items in scope`,
+    [
+      `Target: ${overall.target === null ? 'Not set' : `${overall.target} / ${scale}.0`}`,
+      `Gap to target: ${overall.gap === null ? '—' : Math.max(0, overall.gap).toFixed(1)}`,
+      coverageText(overall) || `${items.length} items in scope`,
+    ].join('  |  '),
     pageWidth / 2,
     curY + 17,
     { align: 'center' }
@@ -301,8 +287,8 @@ export const generateExecutiveSummary = ({
 
   const functionTableRows = functionRows.map((r) => [
     r.name,
-    r.actual !== null ? `${r.actual.toFixed(1)}${isTooMuch(r.actual, scale) ? '\nToo Much Security' : ''}` : 'Not scored',
-    r.target !== null ? r.target.toFixed(1) : '—',
+    r.actual === null ? 'Not scored' : [r.actual.toFixed(1), isTooMuch(r.actual, scale) && 'Too Much Security', coverageText(r)].filter(Boolean).join('\n'),
+    r.target === null ? 'Not set' : r.target.toFixed(1),
     r.gap !== null ? (r.gap > 0 ? r.gap.toFixed(1) : '0.0') : '—',
   ]);
 
@@ -366,7 +352,7 @@ export const generateExecutiveSummary = ({
     doc.setFontSize(9);
     doc.setFont('helvetica', 'italic');
     doc.setTextColor(100, 116, 139);
-    doc.text(hasScores ? 'No gaps identified for the selected quarter.' : 'Nothing was scored in the selected quarter.', marginL, curY + 6);
+    doc.text(noGapsText, marginL, curY + 6);
     curY += 14;
   } else {
     const gapRows = top5Gaps.map((g, idx) => [

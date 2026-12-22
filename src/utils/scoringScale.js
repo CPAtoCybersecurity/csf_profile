@@ -179,3 +179,37 @@ const FINISHED_TESTING = new Set(['Submitted', 'Complete']);
 export function isQuarterScored(quarterData) {
   return Number(quarterData?.actualScore) > 0 || FINISHED_TESTING.has(quarterData?.testingStatus);
 }
+
+const mean = (values) =>
+  values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+
+const targetsOf = (quarters) => quarters.map((q) => Number(q?.targetScore) || 0).filter((target) => target > 0);
+
+/**
+ * Average score and target for a group of assessment items in one quarter. Pass
+ * one quarter record per item in scope, including the items without a score.
+ *
+ * Every average of assessment scores in the app and its reports comes from here:
+ * - An unscored item is left out. It never counts as 0.
+ * - The target covers the scored items, so both averages describe the same work.
+ *   Until one of them has a target, it covers every target in the group.
+ * - A target of 0 means no target is set.
+ *
+ * `actual` and `target` are unrounded, and null when there is nothing to
+ * average. `isComparable` is whether the score can be read against the target.
+ */
+export function averageScores(quarters) {
+  const scored = quarters.filter(isQuarterScored);
+  const scoredTargets = targetsOf(scored);
+  return {
+    actual: mean(scored.map((q) => Number(q.actualScore) || 0)),
+    target: mean(scoredTargets.length > 0 ? scoredTargets : targetsOf(quarters)),
+    isComparable: scoredTargets.length > 0,
+    scored: scored.length,
+    total: quarters.length
+  };
+}
+
+/** How many items a partial average covers, or an empty string when it covers them all. */
+export const coverageText = ({ scored, total }) =>
+  scored > 0 && scored < total ? `${scored} of ${total} scored` : '';

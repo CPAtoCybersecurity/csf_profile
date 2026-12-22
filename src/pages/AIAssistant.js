@@ -317,7 +317,7 @@ const AIAssistant = () => {
                         <span className="font-medium">{gap.id}</span>
                       </div>
                       <div className="text-sm text-gray-500">
-                        {gap.actualScore}<TooMuchFlag score={gap.actualScore} scale={getScoringScale(selectedAssessment)} compact /> → {gap.targetScore} (gap: {gap.gap})
+                        {gap.isScored === false ? 'Not scored' : gap.actualScore}<TooMuchFlag score={gap.actualScore} scale={getScoringScale(selectedAssessment)} compact /> → {gap.targetScore} (gap: {gap.gap})
                       </div>
                     </div>
                     {gap.observations && (

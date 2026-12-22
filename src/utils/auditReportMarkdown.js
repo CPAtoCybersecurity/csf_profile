@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { getScoringScale, isQuarterScored, isTooMuch, tooMuchText, CMMI_LEVELS } from './scoringScale';
+import { averageScores, coverageText, getScoringScale, isQuarterScored, isTooMuch, tooMuchText, CMMI_LEVELS } from './scoringScale';
 
 // CSF function order and display names
 const FUNCTION_ORDER = ['GOVERN (GV)', 'IDENTIFY (ID)', 'PROTECT (PR)', 'DETECT (DE)', 'RESPOND (RS)', 'RECOVER (RC)'];
@@ -94,7 +94,7 @@ const captureSvgChart = (containerId) => {
  */
 const gapCellColor = (actual, target, scale) => {
   if (isTooMuch(actual, scale)) return '#fef3c7'; // amber-100
-  if (target === 0) return '#f3f4f6'; // gray-100
+  if (!target) return '#f3f4f6'; // gray-100
   if (actual >= target) return '#dcfce7'; // green-100
   if (actual >= target * 0.7) return '#fef3c7'; // amber-100
   return '#fee2e2'; // red-100
@@ -102,7 +102,7 @@ const gapCellColor = (actual, target, scale) => {
 
 const gapTextColor = (actual, target, scale) => {
   if (isTooMuch(actual, scale)) return '#92400e'; // amber-800
-  if (target === 0) return '#6b7280'; // gray-500
+  if (!target) return '#6b7280'; // gray-500
   if (actual >= target) return '#16a34a'; // green-600
   if (actual >= target * 0.7) return '#d97706'; // amber-600
   return '#dc2626'; // red-600
@@ -113,6 +113,7 @@ const scoreCell = (score, scale) =>
   `${formatScore(score)}${isTooMuch(score, scale) ? '<br>&#9888; Too Much Security' : ''}`;
 
 const NOT_SCORED = 'Not scored';
+const NOT_SET = 'Not set';
 const NEUTRAL_CELL = '#f3f4f6'; // gray-100
 const NEUTRAL_TEXT = '#6b7280'; // gray-500
 
@@ -157,8 +158,8 @@ const scoreToMaturityLabel = (score, scale = 10) => {
 /**
  * Compute function rating based on actual vs target
  */
-const computeFunctionRating = (avgActual, avgTarget) => {
-  if (avgTarget === 0) return 'Not Assessed';
+const computeFunctionRating = ({ actual: avgActual, target: avgTarget, isComparable }) => {
+  if (!isComparable) return 'Not Assessed';
   if (avgActual >= avgTarget) return 'Satisfactory';
   if (avgActual >= avgTarget * 0.7) return 'Needs Improvement';
   return 'Unsatisfactory';
@@ -262,6 +263,7 @@ export const generateAuditReportMarkdown = ({
     return {
       controlId,
       functionName,
+      quarter: qData,
       actualScore,
       targetScore,
       gap,
@@ -273,54 +275,48 @@ export const generateAuditReportMarkdown = ({
   });
 
   // ── Step 4: Compute function-level aggregates ────────────────────────
+  const averagesFor = (controls) => {
+    const averages = averageScores(controls.map(cd => cd.quarter));
+    const gap = averages.isComparable ? averages.target - averages.actual : null;
+    return { ...averages, gap, isScored: averages.actual !== null, coverage: coverageText(averages) };
+  };
+
   const functionAggregates = {};
   FUNCTION_ORDER.forEach(fn => {
-    functionAggregates[fn] = { controls: [], totalActual: 0, totalTarget: 0, count: 0 };
-  });
-
-  controlData.forEach(cd => {
-    const fn = cd.functionName;
-    if (functionAggregates[fn]) {
-      functionAggregates[fn].controls.push(cd);
-      functionAggregates[fn].totalActual += cd.actualScore;
-      functionAggregates[fn].totalTarget += cd.targetScore;
-      functionAggregates[fn].count += 1;
-    }
-  });
-
-  FUNCTION_ORDER.forEach(fn => {
-    const agg = functionAggregates[fn];
-    agg.isScored = agg.controls.some(cd => cd.isScored);
-    agg.avgActual = agg.count > 0 ? agg.totalActual / agg.count : 0;
-    agg.avgTarget = agg.count > 0 ? agg.totalTarget / agg.count : 0;
-    agg.avgGap = agg.avgTarget - agg.avgActual;
-    agg.rating = agg.isScored ? computeFunctionRating(agg.avgActual, agg.avgTarget) : 'Not Assessed';
+    const controls = controlData.filter(cd => cd.functionName === fn);
+    const averages = averagesFor(controls);
+    functionAggregates[fn] = { ...averages, controls, count: controls.length, rating: computeFunctionRating(averages) };
   });
 
   // ── Step 5: Compute overall statistics ───────────────────────────────
   const totalControls = controlData.length;
-  const overallActual = totalControls > 0
-    ? controlData.reduce((sum, cd) => sum + cd.actualScore, 0) / totalControls : 0;
-  const overallTarget = totalControls > 0
-    ? controlData.reduce((sum, cd) => sum + cd.targetScore, 0) / totalControls : 0;
+  const overall = averagesFor(controlData);
+  const overallActual = overall.actual;
 
   const controlsScored = controlData.filter(cd => cd.isScored).length;
   const controlsNotScored = totalControls - controlsScored;
   const hasScores = controlsScored > 0;
-  const controlsMeetingTarget = controlData.filter(cd => cd.isScored && cd.actualScore >= cd.targetScore).length;
-  const controlsBelowTarget = controlsScored - controlsMeetingTarget;
+  const controlsMeetingTarget = controlData.filter(cd => cd.isScored && cd.targetScore > 0 && cd.actualScore >= cd.targetScore).length;
+  const controlsWithoutTarget = controlData.filter(cd => cd.isScored && cd.targetScore === 0).length;
+  const controlsBelowTarget = controlsScored - controlsMeetingTarget - controlsWithoutTarget;
 
   const maturityOf = (score, isScored) => (isScored ? scoreToMaturityLabel(score, scoringScale) : NOT_SCORED);
   const scoreOf = (score, isScored) => (isScored ? formatScore(score) : NOT_SCORED);
+  const targetOf = (target) => (target ? formatScore(target) : NOT_SET);
+  const gapOf = (gap) => (gap === null ? '—' : formatScore(gap));
+  const averageCell = ({ actual, isScored, coverage }) =>
+    (isScored ? [scoreCell(actual, scoringScale), coverage].filter(Boolean).join('<br>') : NOT_SCORED);
+  const inBrackets = (coverage) => (coverage ? ` (${coverage})` : '');
   const overallMaturity = maturityOf(overallActual, hasScores);
-  const overallScoreText = hasScores ? `${formatScore(overallActual)} / ${scoringScale}.0 (${overallMaturity})` : NOT_SCORED;
+  const overallScoreText = hasScores ? `${formatScore(overallActual)} / ${scoringScale}.0 (${overallMaturity})${overall.coverage ? `, ${overall.coverage}` : ''}` : NOT_SCORED;
 
   // ── Step 6: Compute overall assessment rating ────────────────────────
   const functionsInScope = FUNCTION_ORDER.filter(fn => functionAggregates[fn].count > 0);
-  const functionsWithData = functionsInScope.filter(fn => functionAggregates[fn].isScored);
-  const unscoredFunctions = functionsInScope.length - functionsWithData.length;
+  const functionsWithData = functionsInScope.filter(fn => functionAggregates[fn].isComparable);
+  const unscoredFunctions = functionsInScope.filter(fn => !functionAggregates[fn].isScored).length;
+  const functionsWithoutTarget = functionsInScope.length - functionsWithData.length - unscoredFunctions;
   const functionsBelowTarget = functionsWithData.filter(
-    fn => functionAggregates[fn].avgActual < functionAggregates[fn].avgTarget
+    fn => functionAggregates[fn].gap > 0
   );
   const fractionBelow = functionsWithData.length > 0
     ? functionsBelowTarget.length / functionsWithData.length : 0;
@@ -330,6 +326,9 @@ export const generateAuditReportMarkdown = ({
   if (!hasScores) {
     overallRating = 'NOT ASSESSED';
     ratingDescription = `cannot be rated for Q${selectedQuarter}, because no control in scope has been scored.`;
+  } else if (functionsWithData.length === 0) {
+    overallRating = 'NOT ASSESSED';
+    ratingDescription = `cannot be rated for Q${selectedQuarter}, because no scored control has a target.`;
   } else if (fractionBelow === 0) {
     overallRating = 'SATISFACTORY';
     ratingDescription = `meets or exceeds target maturity levels across all assessed NIST CSF 2.0 functions. The organization demonstrates a mature cybersecurity posture with effective controls in place.`;
@@ -341,8 +340,11 @@ export const generateAuditReportMarkdown = ({
     ratingDescription = `requires significant improvement to meet target maturity levels. The majority of assessed functions (${functionsBelowTarget.length} of ${functionsWithData.length}) fall below their target scores, indicating systemic gaps in the cybersecurity program.`;
   }
 
-  if (hasScores && unscoredFunctions > 0) {
-    ratingDescription += ` ${unscoredFunctions} of ${functionsInScope.length} functions in scope ${unscoredFunctions === 1 ? 'has' : 'have'} no scores for Q${selectedQuarter} and ${unscoredFunctions === 1 ? 'is' : 'are'} not part of this rating.`;
+  const leftOut = (count, missing) =>
+    ` ${count} of ${functionsInScope.length} functions in scope ${count === 1 ? 'has' : 'have'} no ${missing} for Q${selectedQuarter} and ${count === 1 ? 'is' : 'are'} not part of this rating.`;
+  if (functionsWithData.length > 0) {
+    if (unscoredFunctions > 0) ratingDescription += leftOut(unscoredFunctions, 'scores');
+    if (functionsWithoutTarget > 0) ratingDescription += leftOut(functionsWithoutTarget, 'targets on scored controls');
   }
 
   // ── Step 7: Sort findings by priority ────────────────────────────────
@@ -368,19 +370,11 @@ export const generateAuditReportMarkdown = ({
     .slice(0, 3);
 
   // ── Step 10: Previous quarter data for trend analysis ────────────────
-  let previousQuarterAvg = null;
   const prevKey = `Q${selectedQuarter - 1}`;
-  const wasScored = scopeIds.some(id => isQuarterScored(observations[id]?.quarters?.[prevKey]));
-  if (hasScores && wasScored) {
-    const prevScores = scopeIds.map(id => {
-      const obs = observations[id] || {};
-      const quarters = obs.quarters || {};
-      const pData = quarters[prevKey] || {};
-      return Number(pData.actualScore) || 0;
-    });
-    const prevTotal = prevScores.reduce((s, v) => s + v, 0);
-    previousQuarterAvg = scopeIds.length > 0 ? prevTotal / scopeIds.length : null;
-  }
+  const previousQuarters = scopeIds.map(id => observations[id]?.quarters?.[prevKey] || {});
+  const previousAverages = averageScores(previousQuarters);
+  const previousQuarterAvg = hasScores ? previousAverages.actual : null;
+  const coversSameControls = controlData.every((cd, i) => cd.isScored === isQuarterScored(previousQuarters[i]));
 
   const touchesTooMuch = isTooMuch(previousQuarterAvg, scoringScale) || isTooMuch(overallActual, scoringScale);
   const trendTooMuch = previousQuarterAvg !== null && previousQuarterAvg !== overallActual && touchesTooMuch
@@ -390,13 +384,7 @@ export const generateAuditReportMarkdown = ({
   // ── Step 11: Governance vs Operations gap analysis ───────────────────
   const govAgg = functionAggregates['GOVERN (GV)'];
   const nonGovFunctions = FUNCTION_ORDER.filter(fn => fn !== 'GOVERN (GV)');
-  const nonGovCounts = nonGovFunctions.reduce((acc, fn) => {
-    acc.totalActual += functionAggregates[fn].totalActual;
-    acc.count += functionAggregates[fn].count;
-    return acc;
-  }, { totalActual: 0, count: 0 });
-  const opsScored = nonGovFunctions.some(fn => functionAggregates[fn].isScored);
-  const opsAvg = nonGovCounts.count > 0 ? nonGovCounts.totalActual / nonGovCounts.count : 0;
+  const opsAgg = averagesFor(controlData.filter(cd => nonGovFunctions.includes(cd.functionName)));
 
   // ═══════════════════════════════════════════════════════════════════════
   // MARKDOWN GENERATION
@@ -455,7 +443,7 @@ ${hasScores ? `Based on our assessment of ${controlsScored} control implementati
 **Key Statistics:**
 - **Controls Assessed:** ${controlsNotScored > 0 ? `${controlsScored} of ${totalControls}` : totalControls}
 - **Controls Below Target:** ${controlsBelowTarget} of ${totalControls}
-- **Overall Average Score:** ${scoreOf(overallActual, hasScores)} / ${formatScore(overallTarget)} (target)
+- **Overall Average Score:** ${scoreOf(overallActual, hasScores)}${inBrackets(overall.coverage)}, target ${overall.target === null ? 'not set' : formatScore(overall.target)}
 - **Overall Maturity Level:** ${overallMaturity}
 - **Evidence Coverage:** ${evidenceCoverage}% of controls have linked artifacts
 
@@ -471,7 +459,7 @@ ${hasScores ? `Based on our assessment of ${controlsScored} control implementati
 | **Overall Maturity Score** | ${overallScoreText} |
 | **Controls Meeting Target** | ${controlsMeetingTarget} of ${totalControls} (${totalControls > 0 ? ((controlsMeetingTarget / totalControls) * 100).toFixed(0) : 0}%) |
 | **Controls Below Target** | ${controlsBelowTarget} of ${totalControls} |
-${controlsNotScored > 0 ? `| **Controls Not Scored** | ${controlsNotScored} of ${totalControls} |\n` : ''}| **Critical Findings** | ${findingsByCriticality.Critical} |
+${controlsNotScored > 0 ? `| **Controls Not Scored** | ${controlsNotScored} of ${totalControls} |\n` : ''}${controlsWithoutTarget > 0 ? `| **Scored Controls Without a Target** | ${controlsWithoutTarget} of ${totalControls} |\n` : ''}| **Critical Findings** | ${findingsByCriticality.Critical} |
 | **High Findings** | ${findingsByCriticality.High} |
 | **Medium Findings** | ${findingsByCriticality.Medium} |
 | **Low Findings** | ${findingsByCriticality.Low} |
@@ -487,13 +475,13 @@ ${controlsNotScored > 0 ? `| **Controls Not Scored** | ${controlsNotScored} of $
     const agg = functionAggregates[fn];
     if (agg.count > 0) {
       const shortName = FUNCTION_SHORT[fn] || fn;
-      const bg = agg.isScored ? gapCellColor(agg.avgActual, agg.avgTarget, scoringScale) : NEUTRAL_CELL;
-      const tc = agg.isScored ? gapTextColor(agg.avgActual, agg.avgTarget, scoringScale) : NEUTRAL_TEXT;
-      executiveSummary += `<tr><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb"><strong>${shortName}</strong></td><td style="padding:6px 8px;text-align:center;color:${tc};font-weight:600;border-bottom:1px solid #e5e7eb">${agg.isScored ? scoreCell(agg.avgActual, scoringScale) : NOT_SCORED}</td><td style="padding:6px 8px;text-align:center;border-bottom:1px solid #e5e7eb">${formatScore(agg.avgTarget)}</td><td style="padding:6px 8px;text-align:center;background:${bg};color:${tc};font-weight:600;border-bottom:1px solid #e5e7eb">${agg.isScored ? formatScore(agg.avgGap) : '—'}</td><td style="padding:6px 8px;text-align:center;border-bottom:1px solid #e5e7eb">${ratingBadge(agg.rating)}</td></tr>\n`;
+      const bg = agg.isComparable ? gapCellColor(agg.actual, agg.target, scoringScale) : NEUTRAL_CELL;
+      const tc = agg.isComparable ? gapTextColor(agg.actual, agg.target, scoringScale) : NEUTRAL_TEXT;
+      executiveSummary += `<tr><td style="padding:6px 8px;border-bottom:1px solid #e5e7eb"><strong>${shortName}</strong></td><td style="padding:6px 8px;text-align:center;color:${tc};font-weight:600;border-bottom:1px solid #e5e7eb">${averageCell(agg)}</td><td style="padding:6px 8px;text-align:center;border-bottom:1px solid #e5e7eb">${targetOf(agg.target)}</td><td style="padding:6px 8px;text-align:center;background:${bg};color:${tc};font-weight:600;border-bottom:1px solid #e5e7eb">${gapOf(agg.gap)}</td><td style="padding:6px 8px;text-align:center;border-bottom:1px solid #e5e7eb">${ratingBadge(agg.rating)}</td></tr>\n`;
     }
   });
 
-  executiveSummary += `<tr style="background:#eff6ff;font-weight:700"><td style="padding:8px">Overall</td><td style="padding:8px;text-align:center">${hasScores ? scoreCell(overallActual, scoringScale) : NOT_SCORED}</td><td style="padding:8px;text-align:center">${formatScore(overallTarget)}</td><td style="padding:8px;text-align:center">${hasScores ? formatScore(overallTarget - overallActual) : '—'}</td><td style="padding:8px;text-align:center">${ratingBadge(overallRating)}</td></tr>\n</table>`;
+  executiveSummary += `<tr style="background:#eff6ff;font-weight:700"><td style="padding:8px">Overall</td><td style="padding:8px;text-align:center">${averageCell(overall)}</td><td style="padding:8px;text-align:center">${targetOf(overall.target)}</td><td style="padding:8px;text-align:center">${gapOf(overall.gap)}</td><td style="padding:8px;text-align:center">${ratingBadge(overallRating)}</td></tr>\n</table>`;
 
   if (topRisks.length > 0) {
     executiveSummary += `\n\n### Top ${topRisks.length} Priority Gaps\n\n`;
@@ -547,36 +535,36 @@ Assessment procedures included:
 ### Current Maturity Profile
 
 ${hasScores
-  ? `The organization's overall cybersecurity maturity is assessed at **${overallMaturity}** (${formatScore(overallActual)} / ${scoringScale}.0).`
+  ? `The organization's overall cybersecurity maturity is assessed at **${overallMaturity}** (${formatScore(overallActual)} / ${scoringScale}.0).${overall.coverage ? ` Averages cover the ${overall.scored} of ${overall.total} controls that have been scored.` : ''}`
   : `No control has been scored for Q${selectedQuarter}, so there is no overall maturity level.`}
 
 | Dimension | Average Score | Maturity Level |
 |---|---|---|
-| Governance (GV) | ${scoreOf(govAgg.avgActual, govAgg.isScored)} | ${maturityOf(govAgg.avgActual, govAgg.isScored)} |
-| Operations (ID, PR, DE, RS, RC) | ${scoreOf(opsAvg, opsScored)} | ${maturityOf(opsAvg, opsScored)} |
-| **Overall** | **${scoreOf(overallActual, hasScores)}** | **${overallMaturity}** |
+| Governance (GV) | ${scoreOf(govAgg.actual, govAgg.isScored)}${inBrackets(govAgg.coverage)} | ${maturityOf(govAgg.actual, govAgg.isScored)} |
+| Operations (ID, PR, DE, RS, RC) | ${scoreOf(opsAgg.actual, opsAgg.isScored)}${inBrackets(opsAgg.coverage)} | ${maturityOf(opsAgg.actual, opsAgg.isScored)} |
+| **Overall** | **${scoreOf(overallActual, hasScores)}**${inBrackets(overall.coverage)} | **${overallMaturity}** |
 
 ### Governance vs Operations Gap Analysis
 
 `;
 
-  const govOpsGap = govAgg.avgActual - opsAvg;
-  if (!govAgg.isScored || !opsScored) {
+  const govOpsGap = govAgg.actual - opsAgg.actual;
+  if (!govAgg.isScored || !opsAgg.isScored) {
     maturitySection += `Governance and operations cannot be compared until both have scores for Q${selectedQuarter}.\n`;
   } else if (Math.abs(govOpsGap) < 0.5) {
     maturitySection += `Governance and operational maturity are closely aligned (gap: ${formatScore(Math.abs(govOpsGap))}), indicating balanced investment across policy and technical implementation.\n`;
   } else if (govOpsGap > 0) {
-    maturitySection += `Governance maturity (${formatScore(govAgg.avgActual)}) exceeds operational maturity (${formatScore(opsAvg)}) by ${formatScore(govOpsGap)} points, suggesting that policies and frameworks are more mature than their technical implementation.\n`;
+    maturitySection += `Governance maturity (${formatScore(govAgg.actual)}) exceeds operational maturity (${formatScore(opsAgg.actual)}) by ${formatScore(govOpsGap)} points, suggesting that policies and frameworks are more mature than their technical implementation.\n`;
   } else {
-    maturitySection += `Operational maturity (${formatScore(opsAvg)}) exceeds governance maturity (${formatScore(govAgg.avgActual)}) by ${formatScore(Math.abs(govOpsGap))} points, suggesting that technical controls are more mature than the governing policies and frameworks.\n`;
+    maturitySection += `Operational maturity (${formatScore(opsAgg.actual)}) exceeds governance maturity (${formatScore(govAgg.actual)}) by ${formatScore(Math.abs(govOpsGap))} points, suggesting that technical controls are more mature than the governing policies and frameworks.\n`;
   }
 
   if (previousQuarterAvg !== null) {
     const trend = overallActual - previousQuarterAvg;
     maturitySection += `\n### Quarter-over-Quarter Trend\n\n`;
     maturitySection += `| Period | Average Score | Change |\n|---|---|---|\n`;
-    maturitySection += `| Q${selectedQuarter - 1} | ${formatScore(previousQuarterAvg)} | — |\n`;
-    maturitySection += `| Q${selectedQuarter} | ${formatScore(overallActual)} | ${trend >= 0 ? '+' : ''}${formatScore(trend)} |\n`;
+    maturitySection += `| Q${selectedQuarter - 1} | ${formatScore(previousQuarterAvg)}${inBrackets(coverageText(previousAverages))} | — |\n`;
+    maturitySection += `| Q${selectedQuarter} | ${formatScore(overallActual)}${inBrackets(overall.coverage)} | ${trend >= 0 ? '+' : ''}${formatScore(trend)} |\n`;
 
     if (trendTooMuch) {
       maturitySection += `\nThe average changed by ${formatScore(trend)} points from Q${selectedQuarter - 1} to Q${selectedQuarter} and is ${trendTooMuch} (Too Much Security). It is counted as neither an improvement nor a decline.\n`;
@@ -586,6 +574,9 @@ ${hasScores
       maturitySection += `\nScores decreased by ${formatScore(Math.abs(trend))} points from Q${selectedQuarter - 1} to Q${selectedQuarter}. This may indicate regression in control effectiveness or more rigorous assessment criteria applied in the current period.\n`;
     } else {
       maturitySection += `\nScores remained stable between Q${selectedQuarter - 1} and Q${selectedQuarter}.\n`;
+    }
+    if (!coversSameControls) {
+      maturitySection += '\nThe two averages do not cover the same controls, so part of the change may come from which controls were scored.\n';
     }
   }
 
@@ -662,12 +653,15 @@ ${hasScores
 
   conclusionSection += `This assessment evaluated ${controlsScored} control implementations across the six NIST CSF 2.0 functions for ${sanitize(organizationName)}. `;
 
+  const noTargetText = controlsWithoutTarget > 0
+    ? ` ${controlsWithoutTarget} scored ${controlsWithoutTarget === 1 ? 'control has' : 'controls have'} no target.`
+    : '';
   if (controlsNotScored > 0) {
-    conclusionSection += `Of the ${totalControls} controls in scope, ${controlsMeetingTarget} meet or exceed their target maturity levels, ${controlsBelowTarget} require improvement to reach their target scores, and ${controlsNotScored} have not been scored for Q${selectedQuarter}.\n`;
+    conclusionSection += `Of the ${totalControls} controls in scope, ${controlsMeetingTarget} meet or exceed their target maturity levels, ${controlsBelowTarget} require improvement to reach their target scores, and ${controlsNotScored} have not been scored for Q${selectedQuarter}.${noTargetText}\n`;
   } else if (controlsMeetingTarget === totalControls) {
     conclusionSection += `All ${totalControls} controls meet or exceed their target maturity levels, demonstrating a strong and well-managed cybersecurity program.\n`;
   } else {
-    conclusionSection += `Of the ${totalControls} controls assessed, ${controlsMeetingTarget} (${totalControls > 0 ? ((controlsMeetingTarget / totalControls) * 100).toFixed(0) : 0}%) meet or exceed target maturity levels, while ${controlsBelowTarget} controls require improvement to reach their target scores.\n`;
+    conclusionSection += `Of the ${totalControls} controls assessed, ${controlsMeetingTarget} (${totalControls > 0 ? ((controlsMeetingTarget / totalControls) * 100).toFixed(0) : 0}%) meet or exceed target maturity levels, while ${controlsBelowTarget} controls require improvement to reach their target scores.${noTargetText}\n`;
   }
 
   if (sortedFindings.length > 0) {
@@ -708,16 +702,16 @@ ${hasScores
 
     sortedControls.forEach((cd, idx) => {
       const rowBg = idx % 2 === 0 ? '#ffffff' : '#f9fafb';
-      const scoreBg = gapCellColor(cd.actualScore, cd.targetScore, scoringScale);
       const scoreTc = cd.isScored ? gapTextColor(cd.actualScore, cd.targetScore, scoringScale) : NEUTRAL_TEXT;
       const gapVal = cd.gap;
       const flagged = isTooMuch(cd.actualScore, scoringScale);
-      const gapBg = !cd.isScored ? NEUTRAL_CELL : flagged ? '#fef3c7' : gapVal <= 0 ? '#dcfce7' : gapVal < 2 * scaleRatio ? '#fef3c7' : '#fee2e2';
-      const gapTc = !cd.isScored ? NEUTRAL_TEXT : flagged ? '#92400e' : gapVal <= 0 ? '#16a34a' : gapVal < 2 * scaleRatio ? '#d97706' : '#dc2626';
-      appendixA += `<tr style="background:${rowBg}"><td style="padding:4px 10px;border-bottom:1px solid #e5e7eb;font-family:monospace;font-size:13px">${sanitize(cd.controlId)}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb;color:${scoreTc};font-weight:600">${cd.isScored ? scoreCell(cd.actualScore, scoringScale) : NOT_SCORED}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb">${formatScore(cd.targetScore)}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb;background:${gapBg};color:${gapTc};font-weight:600">${cd.isScored ? formatScore(cd.gap) : '—'}</td></tr>\n`;
+      const isComparable = cd.isScored && cd.targetScore > 0;
+      const gapBg = !isComparable ? NEUTRAL_CELL : flagged ? '#fef3c7' : gapVal <= 0 ? '#dcfce7' : gapVal < 2 * scaleRatio ? '#fef3c7' : '#fee2e2';
+      const gapTc = !isComparable ? NEUTRAL_TEXT : flagged ? '#92400e' : gapVal <= 0 ? '#16a34a' : gapVal < 2 * scaleRatio ? '#d97706' : '#dc2626';
+      appendixA += `<tr style="background:${rowBg}"><td style="padding:4px 10px;border-bottom:1px solid #e5e7eb;font-family:monospace;font-size:13px">${sanitize(cd.controlId)}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb;color:${scoreTc};font-weight:600">${cd.isScored ? scoreCell(cd.actualScore, scoringScale) : NOT_SCORED}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb">${targetOf(cd.targetScore)}</td><td style="padding:4px 10px;text-align:center;border-bottom:1px solid #e5e7eb;background:${gapBg};color:${gapTc};font-weight:600">${gapOf(isComparable ? cd.gap : null)}</td></tr>\n`;
     });
 
-    appendixA += `<tr style="background:#eff6ff;font-weight:700"><td style="padding:6px 10px">Average</td><td style="padding:6px 10px;text-align:center">${agg.isScored ? scoreCell(agg.avgActual, scoringScale) : NOT_SCORED}</td><td style="padding:6px 10px;text-align:center">${formatScore(agg.avgTarget)}</td><td style="padding:6px 10px;text-align:center">${agg.isScored ? formatScore(agg.avgGap) : '—'}</td></tr>\n</table>\n\n`;
+    appendixA += `<tr style="background:#eff6ff;font-weight:700"><td style="padding:6px 10px">Average</td><td style="padding:6px 10px;text-align:center">${averageCell(agg)}</td><td style="padding:6px 10px;text-align:center">${targetOf(agg.target)}</td><td style="padding:6px 10px;text-align:center">${gapOf(agg.gap)}</td></tr>\n</table>\n\n`;
   });
 
   appendixA += '---';
@@ -736,6 +730,8 @@ ${hasScores
 | **Low** | Minor risk for inclusion in ongoing improvement plans. Opportunities to enhance controls beyond current baseline requirements. |
 
 ### Function Assessment Ratings
+
+Average scores and their targets cover the controls scored in the quarter. A control that has not been scored is left out, not counted as 0. A score of 0 counts once testing is submitted or complete.
 
 | Rating | Criteria |
 |---|---|
