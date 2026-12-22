@@ -55,6 +55,22 @@ test('adds a link from the row, and opens it safely in a new tab', () => {
   expect(screen.getByRole('button', { name: 'Show PR.DS-01 links: 1 control' })).toBeInTheDocument();
 });
 
+test('refuses a URL with a password in it', () => {
+  renderPage();
+  click('Add PR.DS-01 link');
+  type('Title', 'Disk encryption');
+  type('URL', 'https://user:pass@grc.example.com/c/1');
+  fireEvent.submit(screen.getByRole('form', { name: 'Add PR.DS-01 link' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Remove the user name and password from the URL');
+  expect(links()).toEqual([]);
+  expect(store().addLinks(id, [{ ...CONTROL, url: 'https://user:pass@grc.example.com/c/1' }])).toHaveLength(0);
+});
+
+test.each(['constructor', 'toString', '__proto__', 'nonsense'])('?filter=%s in the address shows every row', (filter) => {
+  renderPage(`?filter=${filter}`);
+  expect(screen.getAllByLabelText(/^[A-Z.]+-\d+ score$/)).toHaveLength(22);
+});
+
 test('refuses the same link twice', () => {
   store().addLinks(id, [CONTROL]);
   renderPage();

@@ -195,7 +195,7 @@ The Inventory page (format 6) is your organization's system register: system nam
 
 The Quarterly Profile page (format 8) stores a company name next to its lowest maturity scores and free-text commentary on what is changing. Share exports therefore **exclude the entire `data.quarterlyProfiles` section by default** (omitted, not emptied, so restoring a share file leaves the receiving install's own profiles untouched). The include-private opt-in carries the profiles in full, company names and commentary included. Complete backups always keep them.
 
-Since format 9 a profile also carries links from its subcategories to controls, documents and tests in your GRC tool. Their titles, URLs and notes reveal internal hostnames, control names and test schedules, so they follow the profile: left out by default, included with the opt-in, always kept in complete backups. Restoring a file leaves out any link that is not `http` or `https`, names an unknown subcategory or repeats another, and says how many were left out. The History log records a link's title, never its URL.
+Since format 9 a profile also carries links from its subcategories to controls, documents and tests in your GRC tool. Their titles, URLs and notes reveal internal hostnames, control names and test schedules, so they follow the profile: left out by default, included with the opt-in, always kept in complete backups. A URL that contains a user name or password (`https://user:password@host/`) is refused when you type it or import it. Restoring a file leaves out any link that is not `http` or `https`, carries a user name or password, names an unknown subcategory or repeats another, and says how many were left out. The History log records a link's title, never its URL.
 
 ## Defense in depth
 

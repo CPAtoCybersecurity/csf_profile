@@ -68,7 +68,7 @@ import {
 
 // Quarterly profiles belong to a company, so choosing assessments never narrows them.
 const PROFILES_ALWAYS_INCLUDED =
-  "Every company's quarterly profiles are included whichever assessments you choose, with their scores and commentary.";
+  "Every company's quarterly profiles are included whichever assessments you choose, with their scores, commentary and links.";
 
 const SECTIONS = [
   { id: 'backup', label: 'Backup and restore' },
@@ -377,7 +377,7 @@ const Settings = () => {
       const result = importCompleteDatabase(parsed, DATABASE_STORES);
       toast.success(`Database restored (${result.applied.length} sections). Backup of prior data downloaded.`);
       if (result.droppedLinks > 0) {
-        toast.error(`${result.droppedLinks} ${result.droppedLinks === 1 ? 'link was' : 'links were'} left out: unsafe URL, unknown subcategory, or repeated.`);
+        toast.error(`${result.droppedLinks} ${result.droppedLinks === 1 ? 'link was' : 'links were'} left out: unsafe URL, user name or password in the URL, unknown subcategory, or repeated.`);
       }
     } catch (err) {
       console.error('Database restore error:', err);

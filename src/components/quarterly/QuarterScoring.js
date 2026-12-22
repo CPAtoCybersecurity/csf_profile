@@ -240,7 +240,11 @@ const QuarterScoring = ({ profile, quarter, initialCategory, initialFilter }) =>
 
   // The filter keeps the rows it matched when it was chosen, so a row does not
   // vanish the moment it gets a score or a link.
-  const [filter, setFilter] = useState(matches[initialFilter]?.length > 0 ? initialFilter : ALL);
+  const [filter, setFilter] = useState(() => {
+    // The filter comes from the address bar, so it may be any text.
+    const isKnown = Object.prototype.hasOwnProperty.call(matches, initialFilter);
+    return isKnown && matches[initialFilter].length > 0 ? initialFilter : ALL;
+  });
   const [filteredIds, setFilteredIds] = useState(matches[filter]);
   const [isImporting, setIsImporting] = useState(false);
   const isShown = ({ id }) => filteredIds.includes(id);
