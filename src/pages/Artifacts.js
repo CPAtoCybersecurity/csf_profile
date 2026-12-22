@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Edit, Trash2, Save, X, Plus, Link as LinkIcon, ExternalLink, Upload, Download, ChevronRight, User, Shield, FileArchive, FileSpreadsheet } from 'lucide-react';
+import { Edit, Trash2, Save, X, Plus, Link as LinkIcon, ExternalLink, Upload, Download, ChevronRight, User, Shield, FileArchive, FileSpreadsheet, Search } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import useCSFStore from '../stores/csfStore';
@@ -43,6 +43,25 @@ const Artifacts = () => {
     [artifacts, scopeFilter, assessments]
   );
 
+  // Issue #357: search artifact name and assignee. ID is included so a
+  // pasted AR- number still finds the row.
+  const [searchTerm, setSearchTerm] = useState('');
+  const searchedArtifacts = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return scopedArtifacts;
+    return scopedArtifacts.filter((artifact) => {
+      const assignee = users.find(u => String(u.id) === String(artifact.assigneeId));
+      const haystack = [
+        artifact.name,
+        artifact.artifactId,
+        artifact.id,
+        assignee?.name,
+        assignee ? '' : 'unassigned'
+      ].filter(Boolean).join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [scopedArtifacts, searchTerm, users]);
+
   const [formData, setFormData] = useState({
     id: null,
     artifactId: '',
@@ -66,8 +85,8 @@ const Artifacts = () => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
-  // Sorting (over the scoped list — issue #297)
-  const { sort, sortedData, handleSort } = useSort(scopedArtifacts);
+  // Sorting (over the scoped, searched list — issues #297 and #357)
+  const { sort, sortedData, handleSort } = useSort(searchedArtifacts);
 
   // Row selection for bulk actions. Keyed on the rows actually rendered, so
   // changing the assessment scope drops the rows that left the view out of the
@@ -243,9 +262,12 @@ const Artifacts = () => {
   // Handle form input changes
   const handleChange = (e) => {
     const { name, value } = e.target;
+    const nextValue = (name === 'assigneeId' || name === 'reporterId')
+      ? (value === '' ? null : Number(value))
+      : value;
     setFormData({
       ...formData,
-      [name]: value
+      [name]: nextValue
     });
   };
 
@@ -451,14 +473,28 @@ const Artifacts = () => {
     <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900">
       {/* Header - Jira style */}
       <div className="bg-white dark:bg-gray-800 border-b dark:border-gray-700 px-6 py-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">Artifacts</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              {scopedArtifacts.length} items{scopeFilter !== SCOPE_ALL ? ` · ${artifacts.length} total` : ''}
+            <p className="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
+              {searchTerm.trim()
+                ? `${searchedArtifacts.length} of ${scopedArtifacts.length} items`
+                : `${scopedArtifacts.length} items`}
+              {scopeFilter !== SCOPE_ALL ? ` · ${artifacts.length} total` : ''}
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="relative">
+              <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              <input
+                type="search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search name or assignee…"
+                aria-label="Search artifacts by name or assignee"
+                className="pl-7 pr-2 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+              />
+            </div>
             {/* Assessment scope (issue #297) */}
             <select
               value={scopeFilter}
@@ -669,12 +705,20 @@ const Artifacts = () => {
             ) : (
               <EmptyState
                 icon={FileArchive}
-                title={artifacts.length > 0 ? 'No artifacts in this scope' : 'No artifacts linked'}
-                description={artifacts.length > 0
-                  ? 'This assessment has no artifacts yet. Switch the scope selector to All assessments to see everything.'
-                  : 'Add artifacts to document evidence for your controls.'}
-                actionLabel="Add an Artifact"
+                title={searchTerm.trim()
+                  ? 'No artifacts match this search'
+                  : artifacts.length > 0 ? 'No artifacts in this scope' : 'No artifacts linked'}
+                description={searchTerm.trim()
+                  ? 'Try a different artifact name or assignee, or clear the search to see the full list.'
+                  : artifacts.length > 0
+                    ? 'This assessment has no artifacts yet. Switch the scope selector to All assessments to see everything.'
+                    : 'Add artifacts to document evidence for your controls.'}
+                actionLabel={searchTerm.trim() ? 'Clear search' : 'Add an Artifact'}
                 onAction={() => {
+                  if (searchTerm.trim()) {
+                    setSearchTerm('');
+                    return;
+                  }
                   resetForm();
                   setSelectedArtifact(null);
                   setEditMode(true);

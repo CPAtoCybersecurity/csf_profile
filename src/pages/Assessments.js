@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect, useLayoutEffect, useMemo, useR
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Plus, Edit, Save, Trash2, X, CheckCircle, XCircle,
-  Download, Upload, ClipboardList, FileSearch, ChevronRight, Copy,
+  Download, Upload, ClipboardList, FileSearch, ChevronRight, Copy, Pencil,
   Loader2, Bot, Sparkles, User, Settings,
   BookOpen, ExternalLink, RotateCcw, Server
 } from 'lucide-react';
@@ -113,6 +113,11 @@ const Assessments = () => {
   const [view, setView] = useState('list'); // 'list', 'scope', 'assess'
   const [editMode, setEditMode] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState(null);
+  // Issue #355: Back from an evaluation must return to the list the user
+  // opened it from (scope view vs evaluations table), with filters intact.
+  const [itemReturnView, setItemReturnView] = useState('assess');
+  const [renamingAssessmentId, setRenamingAssessmentId] = useState(null);
+  const [renameDraft, setRenameDraft] = useState('');
   // Comments/History panel for the open evaluation record
   const [recordPanelOpen, setRecordPanelOpen] = useState(false);
   // Quarter sourced from the global uiStore so the terminal status bar
@@ -787,7 +792,33 @@ Format as a numbered list. Be specific and actionable.`;
     setCurrentAssessmentId(assessment.id);
     setView('scope');
     setSelectedItemId(null);
+    setRenamingAssessmentId(null);
   }, [setCurrentAssessmentId]);
+
+  const beginRenameAssessment = useCallback((assessment) => {
+    setRenamingAssessmentId(assessment.id);
+    setRenameDraft(assessment.name || '');
+  }, []);
+
+  const cancelRenameAssessment = useCallback(() => {
+    setRenamingAssessmentId(null);
+    setRenameDraft('');
+  }, []);
+
+  const commitRenameAssessment = useCallback((assessmentId) => {
+    const nextName = renameDraft.trim();
+    if (!nextName) {
+      toast.error('Assessment name cannot be empty');
+      return;
+    }
+    const current = assessments.find(a => a.id === assessmentId);
+    if (current && current.name !== nextName) {
+      updateAssessment(assessmentId, { name: nextName });
+      toast.success('Assessment renamed');
+    }
+    setRenamingAssessmentId(null);
+    setRenameDraft('');
+  }, [assessments, renameDraft, updateAssessment]);
 
   // Honor ?selected=<assessmentId> so an evaluation opened in a new window or
   // tab lands on that evaluation instead of the generic list. useLayoutEffect
@@ -848,10 +879,16 @@ Format as a numbered list. Be specific and actionable.`;
   }, [currentAssessmentId, currentAssessment, requirements, bulkAddToScope]);
 
   const handleSelectItem = useCallback((itemId) => {
+    setItemReturnView(view === 'scope' ? 'scope' : 'assess');
     setSelectedItemId(itemId);
     setView('assess');
     setEditMode(false);
-  }, []);
+  }, [view]);
+
+  const handleBackFromItem = useCallback(() => {
+    setSelectedItemId(null);
+    setView(itemReturnView === 'scope' ? 'scope' : 'assess');
+  }, [itemReturnView]);
 
   const handleObservationChange = useCallback((field, value) => {
     if (!currentAssessmentId || !selectedItemId) return;
@@ -1228,28 +1265,52 @@ Format as a numbered list. Be specific and actionable.`;
                           right-click, plus Cmd-click, middle-click and
                           keyboard focus. Its ::after overlay stretches the hit
                           area over the whole card. */}
-                      <h3 className="font-bold text-lg">
-                        <Link
-                          to={`/assessments?selected=${encodeURIComponent(assessment.id)}`}
-                          className="evaluation-card__link"
-                          onClick={(e) => {
-                            // A plain left-click selects in place, exactly as
-                            // the old card onClick did — routing through the
-                            // URL would push a history entry that the
-                            // ?selected= handler immediately replaces, leaving
-                            // a Back stack of identical no-op /assessments
-                            // entries. Modified clicks and the context menu
-                            // fall through untouched, which is what makes
-                            // "Open Link in New Window", Cmd-click and
-                            // middle-click work.
-                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                      {renamingAssessmentId === assessment.id ? (
+                        <form
+                          className="flex items-center gap-2"
+                          onClick={(e) => e.stopPropagation()}
+                          onSubmit={(e) => {
                             e.preventDefault();
-                            handleSelectAssessment(assessment);
+                            commitRenameAssessment(assessment.id);
                           }}
                         >
-                          {assessment.name}
-                        </Link>
-                      </h3>
+                          <input
+                            autoFocus
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') cancelRenameAssessment();
+                            }}
+                            aria-label="Assessment name"
+                            className="font-bold text-lg border border-gray-300 dark:border-gray-600 rounded px-2 py-1 bg-white dark:bg-gray-800 dark:text-white"
+                          />
+                          <button type="submit" className="text-sm text-blue-600 hover:underline">Save</button>
+                          <button type="button" className="text-sm text-gray-500 hover:underline" onClick={cancelRenameAssessment}>Cancel</button>
+                        </form>
+                      ) : (
+                        <h3 className="font-bold text-lg">
+                          <Link
+                            to={`/assessments?selected=${encodeURIComponent(assessment.id)}`}
+                            className="evaluation-card__link"
+                            onClick={(e) => {
+                              // A plain left-click selects in place, exactly as
+                              // the old card onClick did — routing through the
+                              // URL would push a history entry that the
+                              // ?selected= handler immediately replaces, leaving
+                              // a Back stack of identical no-op /assessments
+                              // entries. Modified clicks and the context menu
+                              // fall through untouched, which is what makes
+                              // "Open Link in New Window", Cmd-click and
+                              // middle-click work.
+                              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                              e.preventDefault();
+                              handleSelectAssessment(assessment);
+                            }}
+                          >
+                            {assessment.name}
+                          </Link>
+                        </h3>
+                      )}
                       {assessment.description && (
                         <p className="text-gray-600 text-sm mt-1">{assessment.description}</p>
                       )}
@@ -1264,6 +1325,7 @@ Format as a numbered list. Be specific and actionable.`;
                             // Get first scoped item
                             const firstScopeId = assessment.scopeIds?.[0];
                             if (firstScopeId) {
+                              setItemReturnView('assess');
                               setSelectedItemId(firstScopeId);
                               setView('assess');
                             } else {
@@ -1277,6 +1339,14 @@ Format as a numbered list. Be specific and actionable.`;
                       </div>
                     </div>
                     <div className="evaluation-card__actions flex items-center gap-2" onClick={e => e.stopPropagation()}>
+                      <button
+                        className="p-2 rounded"
+                        style={{ backgroundColor: '#e5e7eb', color: '#000000' }}
+                        onClick={() => beginRenameAssessment(assessment)}
+                        title="Rename assessment"
+                      >
+                        <Pencil size={16} />
+                      </button>
                       <button
                         className="p-2 rounded"
                         style={{ backgroundColor: '#e5e7eb', color: '#000000' }}
@@ -1342,7 +1412,40 @@ Format as a numbered list. Be specific and actionable.`;
               <ChevronRight size={20} className="rotate-180 dark:text-gray-300" />
             </button>
             <div>
-              <h1 className="text-xl font-bold dark:text-white">{currentAssessment?.name}</h1>
+              {renamingAssessmentId === currentAssessment?.id ? (
+                <form
+                  className="flex items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    commitRenameAssessment(currentAssessment.id);
+                  }}
+                >
+                  <input
+                    autoFocus
+                    value={renameDraft}
+                    onChange={(e) => setRenameDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') cancelRenameAssessment();
+                    }}
+                    aria-label="Assessment name"
+                    className="text-xl font-bold border border-gray-300 dark:border-gray-600 rounded px-2 py-1 bg-white dark:bg-gray-800 dark:text-white"
+                  />
+                  <button type="submit" className="text-sm text-blue-600 hover:underline">Save</button>
+                  <button type="button" className="text-sm text-gray-500 hover:underline" onClick={cancelRenameAssessment}>Cancel</button>
+                </form>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-bold dark:text-white">{currentAssessment?.name}</h1>
+                  <button
+                    type="button"
+                    className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded"
+                    onClick={() => beginRenameAssessment(currentAssessment)}
+                    title="Rename assessment"
+                  >
+                    <Pencil size={16} className="text-gray-600 dark:text-gray-300" />
+                  </button>
+                </div>
+              )}
               <p className="text-sm text-gray-600 dark:text-gray-400">
                 Define scope - {currentAssessment?.scopeType === 'controls' ? 'Select Controls' : 'Select Requirements'}
               </p>
@@ -1364,6 +1467,7 @@ Format as a numbered list. Be specific and actionable.`;
               style={{ backgroundColor: '#e5e7eb', color: '#000000' }}
               onClick={() => {
                 if (scopedItems.length > 0) {
+                  setItemReturnView('assess');
                   setSelectedItemId(scopedItems[0].itemId);
                   setView('assess');
                 } else {
@@ -1394,6 +1498,7 @@ Format as a numbered list. Be specific and actionable.`;
               className="px-2 py-1 bg-green-100 text-green-700 dark:bg-green-600 dark:text-white rounded hover:bg-green-200 dark:hover:bg-green-500 transition-colors cursor-pointer"
               onClick={() => {
                 if (scopedItems.length > 0) {
+                  setItemReturnView('assess');
                   setSelectedItemId(scopedItems[0].itemId);
                   setView('assess');
                 }
@@ -1411,9 +1516,11 @@ Format as a numbered list. Be specific and actionable.`;
                   return obs?.testingStatus === 'In Progress';
                 });
                 if (inProgressItem) {
+                  setItemReturnView('assess');
                   setSelectedItemId(inProgressItem.itemId);
                   setView('assess');
                 } else if (scopedItems.length > 0) {
+                  setItemReturnView('assess');
                   setSelectedItemId(scopedItems[0].itemId);
                   setView('assess');
                 }
@@ -1629,7 +1736,7 @@ Format as a numbered list. Be specific and actionable.`;
             <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
               <button
                 className="hover:text-gray-700 dark:hover:text-gray-200 flex items-center gap-1"
-                onClick={() => setSelectedItemId(null)}
+                onClick={handleBackFromItem}
               >
                 <ChevronRight size={16} className="rotate-180" />
                 Back
@@ -2109,7 +2216,40 @@ Format as a numbered list. Be specific and actionable.`;
                 <ChevronRight size={18} className="rotate-180 text-gray-500 dark:text-gray-400" />
               </button>
               <div>
-                <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{currentAssessment?.name}</h1>
+                {renamingAssessmentId === currentAssessment?.id ? (
+                  <form
+                    className="flex items-center gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      commitRenameAssessment(currentAssessment.id);
+                    }}
+                  >
+                    <input
+                      autoFocus
+                      value={renameDraft}
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') cancelRenameAssessment();
+                      }}
+                      aria-label="Assessment name"
+                      className="text-lg font-semibold border border-gray-300 dark:border-gray-600 rounded px-2 py-1 bg-white dark:bg-gray-800 dark:text-white"
+                    />
+                    <button type="submit" className="text-sm text-blue-600 hover:underline">Save</button>
+                    <button type="button" className="text-sm text-gray-500 hover:underline" onClick={cancelRenameAssessment}>Cancel</button>
+                  </form>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{currentAssessment?.name}</h1>
+                    <button
+                      type="button"
+                      className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+                      onClick={() => beginRenameAssessment(currentAssessment)}
+                      title="Rename assessment"
+                    >
+                      <Pencil size={14} className="text-gray-500 dark:text-gray-400" />
+                    </button>
+                  </div>
+                )}
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   {scopedFiltersActive
                     ? `${filteredScopedItems.length} of ${scopedItems.length} evaluations`
@@ -2177,6 +2317,7 @@ Format as a numbered list. Be specific and actionable.`;
                   key={item.itemId}
                   className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors min-w-max"
                   onClick={() => {
+                    setItemReturnView('assess');
                     setSelectedItemId(item.itemId);
                     setEditMode(false);
                   }}

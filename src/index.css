@@ -221,7 +221,9 @@ code {
 .py-10 { padding-top: 2.5rem; padding-bottom: 2.5rem; }
 .py-12 { padding-top: 3rem; padding-bottom: 3rem; }
 .pl-3 { padding-left: 0.75rem; }
+.pl-7 { padding-left: 1.75rem; }
 .pl-10 { padding-left: 2.5rem; }
+.pr-2 { padding-right: 0.5rem; }
 .pr-4 { padding-right: 1rem; }
 .pt-0\.5 { padding-top: 0.125rem; }
 .pt-0 { padding-top: 0; }
@@ -594,6 +596,9 @@ code {
 .-top-1 { top: -0.25rem; }
 .-right-1 { right: -0.25rem; }
 .left-0 { left: 0; }
+.left-2 { left: 0.5rem; }
+.top-1\/2 { top: 50%; }
+.-translate-y-1\/2 { transform: translateY(-50%); }
 .bottom-0 { bottom: 0; }
 .inset-y-0 { top: 0; bottom: 0; }
 .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
