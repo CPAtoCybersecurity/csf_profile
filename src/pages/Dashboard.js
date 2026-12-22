@@ -3,7 +3,7 @@ import { AlertTriangle, ClipboardList } from 'lucide-react';
 import EmptyState from '../components/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import Dialog from '../components/ui/Dialog';
-import { getScoringScale, isQuarterScored, isTooMuch, tooMuchText } from '../utils/scoringScale';
+import { averageScores, coverageText, getScoringScale, isQuarterScored, isTooMuch, tooMuchText } from '../utils/scoringScale';
 import TooMuchFlag from '../components/TooMuchFlag';
 import {
   RadarChart,
@@ -48,14 +48,12 @@ const formatScore = (value) => {
 /** Colour for a score read against its target. A score above 8 is flagged, never green. */
 const scoreColor = (actual, target, scale) => {
   if (isTooMuch(actual, scale)) return 'score-too-much';
-  if (actual === 0 && target === 0) return 'text-gray-500';
   if (actual >= target) return 'text-green-600';
   return actual >= target * 0.7 ? 'text-amber-600' : 'text-red-600';
 };
 
 const varianceColor = (actual, variance, scale, tolerance = scale / 10) => {
   if (isTooMuch(actual, scale)) return 'score-too-much';
-  if (actual === 0 && variance === 0) return 'text-gray-500';
   if (variance >= 0) return 'text-green-600';
   return variance >= -tolerance ? 'text-amber-600' : 'text-red-600';
 };
@@ -63,11 +61,55 @@ const varianceColor = (actual, variance, scale, tolerance = scale / 10) => {
 const scoreWithBand = (value, scale) =>
   `${formatScore(value)}${isTooMuch(Number(value), scale) ? ', Too Much Security' : ''}`;
 
-/** Tooltip text for a charted score. Charts draw an unscored item at 0. */
-const scoreText = (value, item, scale) =>
-  (item?.payload?.isScored === false ? 'Not scored' : scoreWithBand(value, scale));
+/** Averages for a group of items, rounded as they are displayed so every row adds up. */
+const displayAverages = (quarters) => {
+  const averages = averageScores(quarters);
+  const round = (value) => (value === null ? null : +value.toFixed(1));
+  const actual = round(averages.actual);
+  const target = round(averages.target);
+  return { ...averages, actual, target, variance: averages.isComparable ? +(actual - target).toFixed(1) : null };
+};
 
-const NotScored = () => <span className="text-xs text-gray-500">Not scored</span>;
+const withCoverage = (text, averages) => {
+  const coverage = averages && coverageText(averages);
+  return coverage ? `${text} (${coverage})` : text;
+};
+
+/** Tooltip text for a charted average. Charts draw a missing score or target at 0. */
+const scoreText = (value, averages, scale) =>
+  (averages?.actual === null ? 'Not scored' : withCoverage(scoreWithBand(value, scale), averages));
+const targetText = (value, averages) => (averages?.target === null ? 'Not set' : formatScore(value));
+
+const Neutral = ({ children }) => <span className="text-xs text-gray-500">{children}</span>;
+
+/** An average score with the number of items it covers, when that is not all of them. */
+const ActualAverage = ({ averages, scale }) => {
+  const { actual, target, isComparable } = averages;
+  if (actual === null) return <Neutral>Not scored</Neutral>;
+  const coverage = coverageText(averages);
+  return (
+    <>
+      <span className={`font-semibold ${isComparable || isTooMuch(actual, scale) ? scoreColor(actual, target, scale) : 'text-gray-700'}`}>
+        {formatScore(actual)}
+        <TooMuchFlag score={actual} scale={scale} compact />
+      </span>
+      {coverage && <div className="text-xs font-normal text-gray-500">{coverage}</div>}
+    </>
+  );
+};
+
+const TargetAverage = ({ target }) =>
+  (target === null ? <Neutral>Not set</Neutral> : <span className="text-gray-700">{formatScore(target)}</span>);
+
+const Variance = ({ averages, scale, tolerance }) => {
+  const { actual, variance } = averages;
+  if (variance === null) return <span className="text-gray-400">-</span>;
+  return (
+    <span className={`font-semibold ${varianceColor(actual, variance, scale, tolerance)}`}>
+      {variance >= 0 ? '+' : ''}{formatScore(variance)}
+    </span>
+  );
+};
 
 const TooMuchLegend = () => (
   <span className="score-too-much font-semibold">
@@ -76,30 +118,13 @@ const TooMuchLegend = () => (
 );
 
 /** One quarter of the function table: actual, target and variance. */
-const QuarterCells = ({ actual, target, scale }) => {
+const QuarterCells = ({ averages, scale }) => {
   const cell = 'border border-gray-200 px-3 py-3 text-center';
-  const empty = <span className="text-gray-400">-</span>;
-  const variance = actual !== null && target !== null ? +(actual - target).toFixed(1) : null;
   return (
     <>
-      <td className={cell} style={{ whiteSpace: 'nowrap' }}>
-        {actual === null ? <NotScored /> : (
-          <span className={`font-semibold ${scoreColor(actual, target, scale)}`}>
-            {formatScore(actual)}
-            <TooMuchFlag score={actual} scale={scale} compact />
-          </span>
-        )}
-      </td>
-      <td className={cell}>
-        {target === null ? empty : <span className="text-gray-700">{formatScore(target)}</span>}
-      </td>
-      <td className={cell}>
-        {variance === null ? empty : (
-          <span className={`font-semibold ${varianceColor(actual, variance, scale)}`}>
-            {variance >= 0 ? '+' : ''}{formatScore(variance)}
-          </span>
-        )}
-      </td>
+      <td className={cell} style={{ whiteSpace: 'nowrap' }}><ActualAverage averages={averages} scale={scale} /></td>
+      <td className={cell} style={{ whiteSpace: 'nowrap' }}><TargetAverage target={averages.target} /></td>
+      <td className={cell}><Variance averages={averages} scale={scale} /></td>
     </>
   );
 };
@@ -116,6 +141,13 @@ const FUNCTION_WEIGHTS = {
   'RESPOND (RS)': 1.0,
   'RECOVER (RC)': 0.9,
 };
+
+const groupBy = (items, keyOf) =>
+  items.reduce((groups, item) => {
+    const key = keyOf(item);
+    (groups[key] = groups[key] || []).push(item);
+    return groups;
+  }, {});
 
 // Map function names to standard format
 const normalizeFunctionName = (func) => {
@@ -313,43 +345,10 @@ const Dashboard = () => {
   const pivotTableData = useMemo(() => {
     if (dashboardData.length === 0) return [];
 
-    // Group by function and calculate average scores per quarter
-    const functionGroups = dashboardData.reduce((acc, item) => {
-      const func = item.function;
-      if (!acc[func]) {
-        acc[func] = {
-          name: func,
-          Q1: { actualTotal: 0, targetTotal: 0, count: 0, isScored: false },
-          Q2: { actualTotal: 0, targetTotal: 0, count: 0, isScored: false },
-          Q3: { actualTotal: 0, targetTotal: 0, count: 0, isScored: false },
-          Q4: { actualTotal: 0, targetTotal: 0, count: 0, isScored: false },
-        };
-      }
-
-      ['Q1', 'Q2', 'Q3', 'Q4'].forEach(q => {
-        const qData = item.quarters[q];
-        if (qData && (qData.actualScore !== undefined || qData.targetScore !== undefined)) {
-          acc[func][q].actualTotal += qData.actualScore || 0;
-          acc[func][q].targetTotal += qData.targetScore || 0;
-          acc[func][q].count++;
-          if (isQuarterScored(qData)) acc[func][q].isScored = true;
-        }
-      });
-
-      return acc;
-    }, {});
-
-    // Convert to array and calculate averages
-    const results = Object.values(functionGroups).map(group => ({
-      name: group.name,
-      Q1Actual: group.Q1.isScored ? +(group.Q1.actualTotal / group.Q1.count).toFixed(1) : null,
-      Q1Target: group.Q1.count > 0 ? +(group.Q1.targetTotal / group.Q1.count).toFixed(1) : null,
-      Q2Actual: group.Q2.isScored ? +(group.Q2.actualTotal / group.Q2.count).toFixed(1) : null,
-      Q2Target: group.Q2.count > 0 ? +(group.Q2.targetTotal / group.Q2.count).toFixed(1) : null,
-      Q3Actual: group.Q3.isScored ? +(group.Q3.actualTotal / group.Q3.count).toFixed(1) : null,
-      Q3Target: group.Q3.count > 0 ? +(group.Q3.targetTotal / group.Q3.count).toFixed(1) : null,
-      Q4Actual: group.Q4.isScored ? +(group.Q4.actualTotal / group.Q4.count).toFixed(1) : null,
-      Q4Target: group.Q4.count > 0 ? +(group.Q4.targetTotal / group.Q4.count).toFixed(1) : null,
+    const itemsByFunction = groupBy(dashboardData, (item) => item.function);
+    const results = Object.entries(itemsByFunction).map(([name, items]) => ({
+      name,
+      ...Object.fromEntries(['Q1', 'Q2', 'Q3', 'Q4'].map((q) => [q, displayAverages(items.map((item) => item.quarters[q]))])),
     }));
 
     // Sort by the defined function order
@@ -364,31 +363,29 @@ const Dashboard = () => {
 
   // Calculate bar chart data for functions (Actual + Gap to Target)
   const functionBarChartData = useMemo(() => {
-    if (!pivotTableData || pivotTableData.length === 0) return { data: [], maxTarget: scoringScale / 2 };
+    if (!pivotTableData || pivotTableData.length === 0) return { data: [], maxTarget: 0 };
 
     const quarterKey = `Q${selectedQuarter}`;
-    const actualKey = `${quarterKey}Actual`;
-    const targetKey = `${quarterKey}Target`;
-
     let maxTarget = 0;
     const chartData = pivotTableData.map(row => {
-      const actual = row[actualKey] || 0;
-      const target = row[targetKey] || 0;
+      const averages = row[quarterKey];
+      const actual = averages.actual ?? 0;
+      const target = averages.target ?? 0;
       const gap = Math.max(0, target - actual);
 
       if (target > maxTarget) maxTarget = target;
 
       return {
         name: row.name,
-        isScored: row[actualKey] !== null,
+        averages,
         actual: actual,
         gap: gap,
         target: target,
       };
     });
 
-    return { data: chartData, maxTarget: maxTarget || scoringScale / 2 };
-  }, [pivotTableData, selectedQuarter, scoringScale]);
+    return { data: chartData, maxTarget };
+  }, [pivotTableData, selectedQuarter]);
 
   // Calculate subcategory (Category ID) data for the selected quarter
   const subcategoryData = useMemo(() => {
@@ -396,39 +393,11 @@ const Dashboard = () => {
 
     const quarterKey = `Q${selectedQuarter}`;
 
-    // Group by Category ID and calculate averages
-    const categoryGroups = dashboardData.reduce((acc, item) => {
-      const categoryId = item.categoryId;
-
-      if (!acc[categoryId]) {
-        acc[categoryId] = {
-          categoryId,
-          targetTotal: 0,
-          actualScoreTotal: 0,
-          count: 0,
-          isScored: false,
-        };
-      }
-
-      const quarterData = item.quarters[quarterKey];
-      if (quarterData) {
-        acc[categoryId].targetTotal += quarterData.targetScore || 0;
-        acc[categoryId].actualScoreTotal += quarterData.actualScore || 0;
-        acc[categoryId].count++;
-        if (isQuarterScored(quarterData)) acc[categoryId].isScored = true;
-      }
-
-      return acc;
-    }, {});
-
-    // Convert to array and calculate averages
-    const results = Object.values(categoryGroups)
-      .filter(group => group.count > 0)
-      .map(group => ({
-        categoryId: group.categoryId,
-        desiredTarget: +(group.targetTotal / group.count).toFixed(1),
-        actualScore: group.isScored ? +(group.actualScoreTotal / group.count).toFixed(1) : null,
-      }));
+    const itemsByCategory = groupBy(dashboardData, (item) => item.categoryId);
+    const results = Object.entries(itemsByCategory).map(([categoryId, items]) => ({
+      categoryId,
+      ...displayAverages(items.map((item) => item.quarters[quarterKey])),
+    }));
 
     // Sort by the defined category order
     return results.sort((a, b) => {
@@ -441,33 +410,20 @@ const Dashboard = () => {
     });
   }, [dashboardData, selectedQuarter]);
 
-  // Calculate grand totals for subcategory table
-  const grandTotals = useMemo(() => {
-    if (subcategoryData.length === 0) return { desiredTarget: 0, actualScore: null };
-
-    const totals = subcategoryData.reduce(
-      (acc, item) => ({
-        desiredTarget: acc.desiredTarget + item.desiredTarget,
-        actualScore: acc.actualScore + item.actualScore,
-      }),
-      { desiredTarget: 0, actualScore: 0 }
-    );
-
-    return {
-      desiredTarget: +(totals.desiredTarget / subcategoryData.length).toFixed(1),
-      actualScore: subcategoryData.some((item) => item.actualScore !== null)
-        ? +(totals.actualScore / subcategoryData.length).toFixed(1)
-        : null,
-    };
-  }, [subcategoryData]);
+  // The whole assessment, averaged over its items rather than over the category
+  // averages, so the Grand Total row and the Overall Score card always agree.
+  const overallAverages = useMemo(
+    () => displayAverages(dashboardData.map((item) => item.quarters[`Q${selectedQuarter}`])),
+    [dashboardData, selectedQuarter]
+  );
 
   // Prepare radar chart data
   const radarChartData = useMemo(() => {
     return subcategoryData.map(item => ({
       category: item.categoryId,
-      'Target': item.desiredTarget,
-      'Actual Score': item.actualScore ?? 0,
-      isScored: item.actualScore !== null,
+      'Target': item.target,
+      'Actual Score': item.actual,
+      averages: item,
     }));
   }, [subcategoryData]);
 
@@ -541,7 +497,9 @@ const Dashboard = () => {
     return gaps;
   }, [dashboardData, selectedQuarter]);
 
-  const hasScores = dashboardData.some((item) => isQuarterScored(item.quarters[`Q${selectedQuarter}`]));
+  let noGapsText = 'No gaps detected — all scores meet or exceed targets.';
+  if (overallAverages.actual === null) noGapsText = `Nothing is scored for Q${selectedQuarter} yet.`;
+  else if (overallAverages.target === null) noGapsText = `No targets are set for Q${selectedQuarter} yet.`;
 
   // Colors for each CSF function in the trend line chart
   const FUNCTION_LINE_COLORS = {
@@ -565,51 +523,20 @@ const Dashboard = () => {
     // Only include quarters up to and including the selected quarter
     const quarters = ['Q1', 'Q2', 'Q3', 'Q4'].slice(0, selectedQuarter);
 
-    // Build a map: { Q1: { 'GOVERN (GV)': [scores...], ... }, Q2: {...}, ... }
-    const quarterFunctionScores = {};
-    quarters.forEach(q => {
-      quarterFunctionScores[q] = {};
+    return quarters.map(q => {
+      const row = { quarter: q, averages: {} };
       FUNCTION_ORDER.forEach(fn => {
-        quarterFunctionScores[q][fn] = [];
+        const averages = averageScores(dashboardData.filter(item => item.function === fn).map(item => item.quarters[q]));
+        if (averages.actual === null) return;
+        row[fn] = +averages.actual.toFixed(2);
+        row.averages[fn] = averages;
       });
-    });
-
-    dashboardData.forEach(item => {
-      const fn = item.function;
-      if (!FUNCTION_ORDER.includes(fn)) return;
-      quarters.forEach(q => {
-        const quarterData = item.quarters[q];
-        if (quarterData?.actualScore !== undefined) {
-          quarterFunctionScores[q][fn].push(quarterData);
-        }
-      });
-    });
-
-    // Build Recharts data rows, skipping quarters where ALL functions have 0 scores
-    const rows = quarters.map(q => {
-      const row = { quarter: q };
-      let allZero = true;
-      FUNCTION_ORDER.forEach(fn => {
-        const scores = quarterFunctionScores[q][fn];
-        if (scores.some(isQuarterScored)) {
-          const avg = +(scores.reduce((sum, { actualScore }) => sum + actualScore, 0) / scores.length).toFixed(2);
-          row[fn] = avg;
-          if (avg !== 0) allZero = false;
-        }
-      });
-      row._allZero = allZero;
       return row;
-    });
-
-    // Filter out quarters where all scores are 0
-    return rows
-      .filter(row => !row._allZero)
-      .map(({ _allZero, ...rest }) => rest);
+    }).filter(row => Object.keys(row.averages).length > 0);
   }, [dashboardData, selectedQuarter]);
 
   // ── KPI Cards ──────────────────────────────────────────────────────────────
   const kpiData = useMemo(() => {
-    const quarterKey = `Q${selectedQuarter}`;
     const prevQuarterKey = selectedQuarter > 1 ? `Q${selectedQuarter - 1}` : null;
 
     if (!selectedAssessment || dashboardData.length === 0) {
@@ -621,33 +548,21 @@ const Dashboard = () => {
       };
     }
 
-    // 1. Overall Score — average actualScore for selected quarter
-    const scoresThisQ = dashboardData
-      .map(item => item.quarters[quarterKey]?.actualScore)
-      .filter(s => s !== undefined && s !== null && s > 0);
-
-    const overallScore = scoresThisQ.length > 0
-      ? (scoresThisQ.reduce((a, b) => a + b, 0) / scoresThisQ.length).toFixed(1)
-      : '--';
-
+    // 1. Overall Score — average of the items scored in the selected quarter
+    const overall = overallAverages.actual;
     let overallTrend = null;
-    if (prevQuarterKey) {
-      const scoresPrevQ = dashboardData
-        .map(item => item.quarters[prevQuarterKey]?.actualScore)
-        .filter(s => s !== undefined && s !== null && s > 0);
-      if (scoresPrevQ.length > 0 && scoresThisQ.length > 0) {
-        const prevAvg = scoresPrevQ.reduce((a, b) => a + b, 0) / scoresPrevQ.length;
-        const delta = (parseFloat(overallScore) - prevAvg).toFixed(1);
+    if (prevQuarterKey && overall !== null) {
+      const { actual: previous } = displayAverages(dashboardData.map(item => item.quarters[prevQuarterKey]));
+      if (previous !== null) {
+        const delta = +(overall - previous).toFixed(1);
         overallTrend = {
-          value: delta >= 0 ? `+${delta}` : `${delta}`,
+          value: `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}`,
           direction: delta > 0 ? 'up' : delta < 0 ? 'down' : 'neutral',
         };
         // A change that touches the band is neither an improvement nor a decline.
-        const from = Number(prevAvg.toFixed(1));
-        const to = Number(overallScore);
-        if (Number(delta) !== 0 && (isTooMuch(from, scoringScale) || isTooMuch(to, scoringScale))) {
+        if (delta !== 0 && (isTooMuch(previous, scoringScale) || isTooMuch(overall, scoringScale))) {
           overallTrend.direction = 'tooMuch';
-          overallTrend.note = tooMuchText(from, to);
+          overallTrend.note = tooMuchText(previous, overall);
         }
       }
     }
@@ -673,7 +588,7 @@ const Dashboard = () => {
       .filter(f => f.status !== 'Resolved').length;
 
     return {
-      overallScore: { value: overallScore, trend: overallTrend },
+      overallScore: { value: overall === null ? '--' : formatScore(overall), trend: overallTrend },
       inScopeItems: { value: inScopeCount, trend: null },
       evidenceCoverage: {
         value: evidencePct,
@@ -682,7 +597,7 @@ const Dashboard = () => {
       },
       openFindings: { value: openCount, trend: null },
     };
-  }, [selectedAssessment, dashboardData, selectedQuarter, artifacts, findings, scoringScale]);
+  }, [selectedAssessment, dashboardData, overallAverages, selectedQuarter, artifacts, findings, scoringScale]);
   // ── End KPI Cards ──────────────────────────────────────────────────────────
 
   // ── Portfolio Overview ─────────────────────────────────────────────────────
@@ -786,7 +701,7 @@ const Dashboard = () => {
             <KPICard
               title="Overall Score"
               value={kpiData.overallScore.value}
-              subtitle="Avg actual score this quarter"
+              subtitle={['Avg actual score this quarter', coverageText(overallAverages)].filter(Boolean).join(', ')}
               flag={<TooMuchFlag score={Number(kpiData.overallScore.value)} scale={scoringScale} />}
               trend={kpiData.overallScore.trend}
               darkMode={darkMode}
@@ -849,7 +764,7 @@ const Dashboard = () => {
                     <tr key={row.name} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                       <td className="border border-gray-200 px-4 py-3 font-medium text-gray-900">{row.name}</td>
                       {['Q1', 'Q2', 'Q3', 'Q4'].map((q) => (
-                        <QuarterCells key={q} actual={row[`${q}Actual`]} target={row[`${q}Target`]} scale={scoringScale} />
+                        <QuarterCells key={q} averages={row[q]} scale={scoringScale} />
                       ))}
                     </tr>
                   ))}
@@ -898,7 +813,7 @@ const Dashboard = () => {
                     />
                     <Tooltip
                       formatter={(value, name, item) => [
-                        name === 'actual' ? scoreText(value, item, scoringScale) : formatScore(value),
+                        name === 'actual' ? scoreText(value, item?.payload?.averages, scoringScale) : formatScore(value),
                         name === 'actual' ? 'Actual Score' : name === 'gap' ? 'Gap to Target' : name
                       ]}
                       contentStyle={{ backgroundColor: chartColors.background, border: `1px solid ${chartColors.border}`, borderRadius: 6, fontSize: 12, color: chartColors.text }}
@@ -927,18 +842,20 @@ const Dashboard = () => {
                       name="gap"
                       barSize={80}
                     />
-                    <ReferenceLine
-                      y={functionBarChartData.maxTarget}
-                      stroke="#1e40af"
-                      strokeDasharray="5 5"
-                      strokeWidth={2}
-                      label={{
-                        value: `Target (${formatScore(functionBarChartData.maxTarget)})`,
-                        position: 'insideTopRight',
-                        fill: '#1e40af',
-                        fontSize: 11,
-                      }}
-                    />
+                    {functionBarChartData.maxTarget > 0 && (
+                      <ReferenceLine
+                        y={functionBarChartData.maxTarget}
+                        stroke="#1e40af"
+                        strokeDasharray="5 5"
+                        strokeWidth={2}
+                        label={{
+                          value: `Target (${formatScore(functionBarChartData.maxTarget)})`,
+                          position: 'insideTopRight',
+                          fill: '#1e40af',
+                          fontSize: 11,
+                        }}
+                      />
+                    )}
                   </ComposedChart>
                 </ResponsiveContainer>
                 </div>
@@ -974,53 +891,20 @@ const Dashboard = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {subcategoryData.map((row, index) => {
-                      const isScored = row.actualScore !== null;
-                      const variance = isScored ? +(row.actualScore - row.desiredTarget).toFixed(1) : null;
-                      return (
-                        <tr key={row.categoryId} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                          <td className="border border-gray-300 px-3 py-1 text-sm font-medium text-gray-900">{row.categoryId}</td>
-                          <td className="border border-gray-300 px-3 py-1 text-sm text-center">
-                            {isScored ? (
-                              <span className={`font-semibold ${scoreColor(row.actualScore, row.desiredTarget, scoringScale)}`}>
-                                {formatScore(row.actualScore)}
-                                <TooMuchFlag score={row.actualScore} scale={scoringScale} compact />
-                              </span>
-                            ) : <NotScored />}
-                          </td>
-                          <td className="border border-gray-300 px-3 py-1 text-sm text-center">{formatScore(row.desiredTarget)}</td>
-                          <td className="border border-gray-300 px-3 py-1 text-sm text-center">
-                            {isScored ? (
-                              <span className={`font-semibold ${varianceColor(row.actualScore, variance, scoringScale, 1)}`}>
-                                {variance >= 0 ? '+' : ''}{formatScore(variance)}
-                              </span>
-                            ) : <span className="text-gray-400">-</span>}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {subcategoryData.map((row, index) => (
+                      <tr key={row.categoryId} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                        <td className="border border-gray-300 px-3 py-1 text-sm font-medium text-gray-900">{row.categoryId}</td>
+                        <td className="border border-gray-300 px-3 py-1 text-sm text-center"><ActualAverage averages={row} scale={scoringScale} /></td>
+                        <td className="border border-gray-300 px-3 py-1 text-sm text-center"><TargetAverage target={row.target} /></td>
+                        <td className="border border-gray-300 px-3 py-1 text-sm text-center"><Variance averages={row} scale={scoringScale} tolerance={1} /></td>
+                      </tr>
+                    ))}
                     {subcategoryData.length > 0 && (
                       <tr className="bg-blue-100 font-semibold">
                         <td className="border border-gray-300 px-3 py-2 text-sm text-gray-900">Grand Total</td>
-                        <td className="border border-gray-300 px-3 py-2 text-sm text-center">
-                          {grandTotals.actualScore === null ? <NotScored /> : (
-                            <span className={scoreColor(grandTotals.actualScore, grandTotals.desiredTarget, scoringScale)}>
-                              {formatScore(grandTotals.actualScore)}
-                              <TooMuchFlag score={grandTotals.actualScore} scale={scoringScale} compact />
-                            </span>
-                          )}
-                        </td>
-                        <td className="border border-gray-300 px-3 py-2 text-sm text-center">{formatScore(grandTotals.desiredTarget)}</td>
-                        <td className="border border-gray-300 px-3 py-2 text-sm text-center">
-                          {grandTotals.actualScore === null ? <span className="text-gray-400">-</span> : (() => {
-                            const totalVariance = +(grandTotals.actualScore - grandTotals.desiredTarget).toFixed(1);
-                            return (
-                              <span className={varianceColor(grandTotals.actualScore, totalVariance, scoringScale)}>
-                                {totalVariance >= 0 ? '+' : ''}{formatScore(totalVariance)}
-                              </span>
-                            );
-                          })()}
-                        </td>
+                        <td className="border border-gray-300 px-3 py-2 text-sm text-center"><ActualAverage averages={overallAverages} scale={scoringScale} /></td>
+                        <td className="border border-gray-300 px-3 py-2 text-sm text-center"><TargetAverage target={overallAverages.target} /></td>
+                        <td className="border border-gray-300 px-3 py-2 text-sm text-center"><Variance averages={overallAverages} scale={scoringScale} /></td>
                       </tr>
                     )}
                     {subcategoryData.length === 0 && (
@@ -1063,6 +947,7 @@ const Dashboard = () => {
                         fillOpacity={0.3}
                         strokeWidth={2}
                         strokeDasharray="5 5"
+                        dot={{ r: 2, fill: '#1e40af', fillOpacity: 1 }}
                       />
                       <Radar
                         name="Actual"
@@ -1071,13 +956,18 @@ const Dashboard = () => {
                         fill="#f9a8d4"
                         fillOpacity={0.5}
                         strokeWidth={2}
+                        dot={{ r: 3, fill: '#0891b2', fillOpacity: 1 }}
                       />
                       <Legend
                         wrapperStyle={{ paddingTop: 20 }}
                         formatter={(value) => <span style={{ color: chartColors.text, fontSize: 12 }}>{value}</span>}
                       />
                       <Tooltip
-                        formatter={(value, name, item) => (name === 'Actual' ? scoreText(value, item, scoringScale) : formatScore(value))}
+                        labelFormatter={(category) => {
+                          const averages = subcategoryData.find((item) => item.categoryId === category);
+                          return averages?.actual === null ? `${category} (Not scored)` : category;
+                        }}
+                        formatter={(value, name, item) => (name === 'Actual' ? scoreText(value, item?.payload?.averages, scoringScale) : targetText(value, item?.payload?.averages))}
                         contentStyle={{ backgroundColor: chartColors.background, border: `1px solid ${chartColors.border}`, borderRadius: 8, color: chartColors.text }}
                       />
                     </RadarChart>
@@ -1210,7 +1100,7 @@ const Dashboard = () => {
                     width={30}
                   />
                   <Tooltip
-                    formatter={(value, name) => [`${Number(value).toFixed(2)}${isTooMuch(value, scoringScale) ? ', Too Much Security' : ''}`, name]}
+                    formatter={(value, name, item) => [withCoverage(`${Number(value).toFixed(2)}${isTooMuch(value, scoringScale) ? ', Too Much Security' : ''}`, item?.payload?.averages?.[name]), name]}
                     contentStyle={{
                       backgroundColor: chartColors.background,
                       border: `1px solid ${chartColors.border}`,
@@ -1480,7 +1370,7 @@ const Dashboard = () => {
         </div>
         {priorityGaps.length === 0 ? (
           <p className={`text-sm text-center py-6 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-            {hasScores ? 'No gaps detected — all scores meet or exceed targets.' : `Nothing is scored for Q${selectedQuarter} yet.`}
+            {noGapsText}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -1531,7 +1421,7 @@ const Dashboard = () => {
                         {row.function}
                       </td>
                       <td className={`py-2 px-3 text-right font-semibold ${darkMode ? 'text-gray-200' : 'text-gray-800'}`}>
-                        {row.actual === null ? <NotScored /> : formatScore(row.actual)}
+                        {row.actual === null ? <Neutral>Not scored</Neutral> : formatScore(row.actual)}
                         <TooMuchFlag score={row.actual} scale={scoringScale} compact />
                       </td>
                       <td className={`py-2 px-3 text-right ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>

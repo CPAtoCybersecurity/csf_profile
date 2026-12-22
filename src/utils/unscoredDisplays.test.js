@@ -68,11 +68,11 @@ describe('detailed dashboard', () => {
   it('shows unscored quarters as not scored, in the neutral style', () => {
     show(assessment(EMPTY));
     expect(texts('GOVERN (GV)')).toEqual([
-      'GOVERN (GV)', '7.0', '6.0', '+1.0', 'Not scored', '0.0', '-', 'Not scored', '0.0', '-', 'Not scored', '0.0', '-'
+      'GOVERN (GV)', '7.0', '6.0', '+1.0', 'Not scored', 'Not set', '-', 'Not scored', 'Not set', '-', 'Not scored', 'Not set', '-'
     ]);
-    expect(texts('GV.OC')).toEqual(['GV.OC', 'Not scored', '0.0', '-']);
-    expect(texts('Grand Total')).toEqual(['Grand Total', 'Not scored', '0.0', '-']);
-    screen.getAllByText('Not scored').forEach((label) => {
+    expect(texts('GV.OC')).toEqual(['GV.OC', 'Not scored', 'Not set', '-']);
+    expect(texts('Grand Total')).toEqual(['Grand Total', 'Not scored', 'Not set', '-']);
+    screen.getAllByText(/^Not (scored|set)$/).forEach((label) => {
       expect(label).toHaveClass('text-gray-500');
       expect(label).not.toHaveClass('text-green-600');
     });

@@ -55,7 +55,7 @@ describe('detailed dashboard', () => {
   const show = (item) => {
     useRequirementsStore.setState({ requirements: REQUIREMENTS });
     useAssessmentsStore.setState({ assessments: [item], currentAssessmentId: item.id });
-    useUIStore.setState({ selectedAssessmentId: item.id, selectedQuarter: 'Q2' });
+    useUIStore.setState({ selectedAssessmentId: item.id, selectedQuarter: 2 });
     return render(<MemoryRouter><Dashboard /></MemoryRouter>);
   };
   const functionRow = (name) => screen.getAllByRole('row')

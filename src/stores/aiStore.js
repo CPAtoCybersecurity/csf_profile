@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { getScoringScale } from '../utils/scoringScale';
+import { isQuarterScored, getScoringScale } from '../utils/scoringScale';
 
 /**
  * AI Assistant Store
@@ -247,6 +247,7 @@ const useAIStore = create(
               gaps.push({
                 id: controlId,
                 actualScore: q1.actualScore,
+                isScored: isQuarterScored(q1),
                 targetScore: q1.targetScore,
                 gap: q1.targetScore - q1.actualScore,
                 observations: q1.observations,
@@ -275,7 +276,7 @@ const useAIStore = create(
           const prompt = `You are a NIST cybersecurity expert analyzing a CSF 2.0 assessment for "${assessmentData.name}".
 
 ASSESSMENT GAPS IDENTIFIED (${gaps.length} total):
-${gaps.slice(0, 10).map(g => `- ${g.id} (${g.severity}): Actual ${g.actualScore} vs Target ${g.targetScore} (Gap: ${g.gap})
+${gaps.slice(0, 10).map(g => `- ${g.id} (${g.severity}): Actual ${g.isScored ? g.actualScore : 'not scored'} vs Target ${g.targetScore} (Gap: ${g.gap})
   Observations: ${g.observations || 'None documented'}`).join('\n\n')}
 
 ${hfContext ? `NIST GUIDANCE CONTEXT:\n${hfContext}\n` : ''}

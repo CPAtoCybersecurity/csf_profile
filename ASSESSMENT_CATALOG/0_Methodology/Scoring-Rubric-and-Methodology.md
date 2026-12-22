@@ -50,6 +50,8 @@ Boundary rule: a score of exactly X.0 belongs to the band that starts at X.0 (5.
 | Needs Improvement | Function average ≥ 70% of target but below target |
 | Unsatisfactory | Function average < 70% of target |
 
+The function average, and the target it is read against, cover only the items scored in the quarter. An item that has not been scored is left out, never counted as 0. A score of 0 counts once testing is Submitted or Complete.
+
 **Overall opinion:** determined by function-level ratings and finding severity, never by the overall average alone — Satisfactory (all functions Satisfactory, no open Critical/High findings); Needs Improvement (any function Needs Improvement or any open High finding, no function Unsatisfactory); Unsatisfactory (any function Unsatisfactory or any open Critical finding).
 
 **Finding risk ratings** (Critical / High / Medium / Low) follow the definitions in the audit report Appendix B.
