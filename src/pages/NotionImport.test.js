@@ -8,6 +8,7 @@ import useNotionStore from '../stores/notionStore';
 import useRequirementsStore from '../stores/requirementsStore';
 import useUserStore, { DEFAULT_USERS } from '../stores/userStore';
 import { buildShareableExport, exportAllDataJSON } from '../utils/dataExport';
+import { importCompleteDatabase } from '../utils/dataImport';
 
 const DATABASE = {
   id: 'db-1',
@@ -212,4 +213,19 @@ test('share exports leave out the Notion link; complete backups keep it', async 
   expect(JSON.stringify(exportAllDataJSON(stores))).toContain('app.notion.com');
   expect(JSON.stringify(buildShareableExport(stores))).not.toContain('notion');
   expect(JSON.stringify(buildShareableExport(stores, { includePrivate: true }))).not.toContain('notion');
+});
+
+test('restoring controls from a backup keeps the sync state, so the next sync is clean', async () => {
+  renderPage();
+  await importAll();
+  const stores = { controlsStore: useControlsStore };
+  const { formatVersion, data } = JSON.parse(JSON.stringify(exportAllDataJSON(stores)));
+  const saved = getControl('GV.OC-01').notionSync;
+  act(() => {
+    useControlsStore.getState().setControls([]);
+    importCompleteDatabase({ formatVersion, data: { controls: data.controls } }, stores, { backupFirst: false });
+  });
+  expect(getControl('GV.OC-01').notionSync).toEqual(saved);
+  await preview();
+  expect(applyButton()).toHaveTextContent('Nothing to apply');
 });
