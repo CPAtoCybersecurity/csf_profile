@@ -86,6 +86,44 @@ test('an imported row that reuses a catalog id does not change catalog scope', a
   expect(scopes).toEqual([['nist-csf-2.0', true], ['acme-policy-1', false]]);
 });
 
+describe('a server catalog that also lists another framework', () => {
+  beforeEach(() => {
+    catalog = `${CATALOG_V1}\nEX-1.a,extra-fw,EX-1,From the server\nEX-2.a,extra-fw,EX-2,From the server`;
+  });
+
+  test('its rows are loaded once, however often the page loads', async () => {
+    await reload();
+    await reload();
+    await reload();
+
+    expect(idsOf('extra-fw')).toEqual(['EX-1.a', 'EX-2.a']);
+    expect(idsOf('nist-csf-2.0')).toEqual(['GV.OC-01 Ex1', 'GV.OC-02 Ex1']);
+  });
+
+  test('its rows start in scope and keep the scope the user set', async () => {
+    await reload();
+    expect(byId('EX-1.a').inScope).toBe(true);
+
+    requirements.getState().updateRequirement('EX-1.a', { inScope: false });
+    await reload();
+    await reload();
+
+    expect([byId('EX-1.a').inScope, byId('EX-2.a').inScope]).toEqual([false, true]);
+  });
+
+  test('an imported framework that reuses one of its ids is kept, with its own scope', async () => {
+    await reload();
+    await importCsv(csvFor('acme-policy-1,EX-1,EX-1.a'), 'acme-policy-1');
+    await reload();
+    await reload();
+
+    const scopes = requirements.getState().requirements
+      .filter((r) => r.id === 'EX-1.a')
+      .map((r) => [r.frameworkId, r.inScope]);
+    expect(scopes).toEqual([['extra-fw', true], ['acme-policy-1', false]]);
+  });
+});
+
 test('an import that finishes while the catalog is loading is kept', async () => {
   let respond;
   global.fetch = jest.fn(() => new Promise((resolve) => { respond = resolve; }));
