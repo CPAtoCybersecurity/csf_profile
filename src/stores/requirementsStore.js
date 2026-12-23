@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import Papa from 'papaparse';
 import { escapeCSVValue } from '../utils/sanitize';
 import useFrameworksStore from './frameworksStore';
+import CSF_CORE from '../data/csfCore.json';
 
 export const CSF_FRAMEWORK_ID = 'nist-csf-2.0';
 
@@ -40,6 +41,21 @@ const registerFrameworksOf = (requirements) =>
   useFrameworksStore.getState().addMissingFrameworks(
     requirements.filter(isImportedRequirement).map(r => r.frameworkId)
   );
+
+const CSF_SUBCATEGORY_IDS = CSF_CORE.flatMap(fn => fn.categories)
+  .flatMap(category => category.subcategories)
+  .map(subcategory => subcategory.id);
+
+const CATALOG_ERROR = 'The CSF catalog could not be loaded. Your saved data was not changed.';
+
+// A server can answer with an error page, an empty file or half a file, and all
+// of them parse as CSV. A real catalog covers every CSF 2.0 subcategory.
+const isCompleteCatalog = (catalog, parseErrors) => {
+  const covered = new Set(catalog.filter(isCsfRequirement).map(r => r.subcategoryId));
+  return parseErrors.length === 0
+    && catalog.every(r => r.id)
+    && CSF_SUBCATEGORY_IDS.every(id => covered.has(id));
+};
 
 const useRequirementsStore = create(
   persist(
@@ -295,6 +311,7 @@ const useRequirementsStore = create(
           set({ loading: true, error: null });
 
           const response = await fetch('/Confluence-Requirements.csv');
+          if (!response.ok) throw new Error(`Catalog request failed with status ${response.status}`);
           const csvText = await response.text();
 
           return new Promise((resolve, reject) => {
@@ -341,6 +358,13 @@ const useRequirementsStore = create(
                   };
                 });
 
+                if (!isCompleteCatalog(catalog, results.errors)) {
+                  console.error('CSF catalog is incomplete or not a catalog; keeping saved requirements');
+                  set({ error: CATALOG_ERROR, loading: false });
+                  reject(new Error(CATALOG_ERROR));
+                  return;
+                }
+
                 // A self-hosted catalog can list other frameworks too. Those rows were just
                 // loaded from the file, so don't keep their saved copies as well.
                 const inCatalog = new Set(catalog.map(requirementKey));
@@ -348,20 +372,20 @@ const useRequirementsStore = create(
                   isImportedRequirement(r) && !inCatalog.has(requirementKey(r))
                 );
                 const requirements = [...catalog, ...imported];
-                set({ requirements, loading: false });
+                set({ requirements, loading: false, error: null });
                 registerFrameworksOf(imported);
                 resolve(requirements);
               },
               error: (error) => {
                 console.error('CSV parse error:', error);
-                set({ error: 'Failed to parse CSV file.', loading: false });
+                set({ error: CATALOG_ERROR, loading: false });
                 reject(error);
               }
             });
           });
         } catch (err) {
           console.error('CSV load error:', err);
-          set({ error: 'Failed to load CSV file.', loading: false });
+          set({ error: CATALOG_ERROR, loading: false });
           throw err;
         }
       },
