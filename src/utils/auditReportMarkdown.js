@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify';
+import { evidenceCoverage } from './evidenceCoverage';
 import { averageScores, coverageText, getScoringScale, isQuarterScored, isTooMuch, tooMuchText, CMMI_LEVELS } from './scoringScale';
 
 // CSF function order and display names
@@ -186,7 +187,7 @@ const sortByPriority = (a, b) => {
  * @param {Object} params.assessment - Assessment object from assessmentsStore
  * @param {Array} params.requirements - Requirements array from requirementsStore
  * @param {Array} params.findings - Findings array from findingsStore
- * @param {Array} params.artifacts - Artifacts array from artifactStore
+ * @param {Array} params.artifacts - All artifacts from artifactStore
  * @param {number} params.selectedQuarter - Quarter number 1-4
  * @param {Object} params.reportMetadata - Report metadata fields
  */
@@ -210,6 +211,8 @@ export const generateAuditReportMarkdown = ({
   }
 }) => {
   const quarterKey = `Q${selectedQuarter}`;
+  // Optional in the report settings, so the text has to read well without it.
+  const organization = sanitize(organizationName).trim();
   // Scoring scale for this assessment: 10 (default) or 5-point CMMI-style (issue #277)
   const scoringScale = getScoringScale(assessment);
   const scaleRatio = scoringScale / 10;
@@ -225,18 +228,7 @@ export const generateAuditReportMarkdown = ({
     }
   });
 
-  // ── Step 2: Build artifact lookup (controlId -> artifact count) ──────
-  const artifactsByControl = new Map();
-  (artifacts || []).forEach(art => {
-    if (art.controlId) {
-      if (!artifactsByControl.has(art.controlId)) {
-        artifactsByControl.set(art.controlId, []);
-      }
-      artifactsByControl.get(art.controlId).push(art);
-    }
-  });
-
-  // ── Step 3: Resolve function for each scopeId, extract quarter data ──
+  // ── Step 2: Resolve function for each scopeId, extract quarter data ──
   const scopeIds = assessment?.scopeIds || [];
   const observations = assessment?.observations || {};
 
@@ -274,7 +266,7 @@ export const generateAuditReportMarkdown = ({
     };
   });
 
-  // ── Step 4: Compute function-level aggregates ────────────────────────
+  // ── Step 3: Compute function-level aggregates ────────────────────────
   const averagesFor = (controls) => {
     const averages = averageScores(controls.map(cd => cd.quarter));
     const gap = averages.isComparable ? averages.target - averages.actual : null;
@@ -288,7 +280,7 @@ export const generateAuditReportMarkdown = ({
     functionAggregates[fn] = { ...averages, controls, count: controls.length, rating: computeFunctionRating(averages) };
   });
 
-  // ── Step 5: Compute overall statistics ───────────────────────────────
+  // ── Step 4: Compute overall statistics ───────────────────────────────
   const totalControls = controlData.length;
   const overall = averagesFor(controlData);
   const overallActual = overall.actual;
@@ -310,7 +302,7 @@ export const generateAuditReportMarkdown = ({
   const overallMaturity = maturityOf(overallActual, hasScores);
   const overallScoreText = hasScores ? `${formatScore(overallActual)} / ${scoringScale}.0 (${overallMaturity})${overall.coverage ? `, ${overall.coverage}` : ''}` : NOT_SCORED;
 
-  // ── Step 6: Compute overall assessment rating ────────────────────────
+  // ── Step 5: Compute overall assessment rating ────────────────────────
   const functionsInScope = FUNCTION_ORDER.filter(fn => functionAggregates[fn].count > 0);
   const functionsWithData = functionsInScope.filter(fn => functionAggregates[fn].isComparable);
   const unscoredFunctions = functionsInScope.filter(fn => !functionAggregates[fn].isScored).length;
@@ -347,7 +339,7 @@ export const generateAuditReportMarkdown = ({
     if (functionsWithoutTarget > 0) ratingDescription += leftOut(functionsWithoutTarget, 'targets on scored controls');
   }
 
-  // ── Step 7: Sort findings by priority ────────────────────────────────
+  // ── Step 6: Sort findings by priority ────────────────────────────────
   const sortedFindings = [...(findings || [])].sort(sortByPriority);
   const findingsByCriticality = {
     Critical: sortedFindings.filter(f => f.priority === 'Critical').length,
@@ -356,20 +348,16 @@ export const generateAuditReportMarkdown = ({
     Low: sortedFindings.filter(f => f.priority === 'Low').length,
   };
 
-  // ── Step 8: Compute evidence coverage ────────────────────────────────
-  const controlsWithEvidence = controlData.filter(
-    cd => artifactsByControl.has(cd.controlId)
-  ).length;
-  const evidenceCoverage = totalControls > 0
-    ? ((controlsWithEvidence / totalControls) * 100).toFixed(1) : '0.0';
+  // ── Step 7: Compute evidence coverage ────────────────────────────────
+  const evidencePercent = evidenceCoverage(assessment, artifacts).percent.toFixed(1);
 
-  // ── Step 9: Top 3 risks from priority gaps ───────────────────────────
+  // ── Step 8: Top 3 risks from priority gaps ───────────────────────────
   const topRisks = [...controlData]
     .filter(cd => cd.gap > 0)
     .sort((a, b) => b.gap - a.gap)
     .slice(0, 3);
 
-  // ── Step 10: Previous quarter data for trend analysis ────────────────
+  // ── Step 9: Previous quarter data for trend analysis ────────────────
   const prevKey = `Q${selectedQuarter - 1}`;
   const previousQuarters = scopeIds.map(id => observations[id]?.quarters?.[prevKey] || {});
   const previousAverages = averageScores(previousQuarters);
@@ -381,7 +369,7 @@ export const generateAuditReportMarkdown = ({
     ? tooMuchText(previousQuarterAvg, overallActual)
     : null;
 
-  // ── Step 11: Governance vs Operations gap analysis ───────────────────
+  // ── Step 10: Governance vs Operations gap analysis ───────────────────
   const govAgg = functionAggregates['GOVERN (GV)'];
   const nonGovFunctions = FUNCTION_ORDER.filter(fn => fn !== 'GOVERN (GV)');
   const opsAgg = averagesFor(controlData.filter(cd => nonGovFunctions.includes(cd.functionName)));
@@ -395,7 +383,7 @@ export const generateAuditReportMarkdown = ({
   // ── HEADER ───────────────────────────────────────────────────────────
   sections.push(`# Internal Audit Report
 # Cybersecurity Program Assessment
-# ${sanitize(organizationName)}
+# ${organization || sanitize(assessment?.name)}
 
 ---
 
@@ -438,14 +426,14 @@ export const generateAuditReportMarkdown = ({
 
 **Overall Assessment Rating: ${overallRating}**
 
-${hasScores ? `Based on our assessment of ${controlsScored} control implementations across all six NIST CSF 2.0 functions, we conclude that ` : ''}${sanitize(organizationName)}'s cybersecurity program ${ratingDescription}
+${hasScores ? `Based on our assessment of ${controlsScored} control implementations across all six NIST CSF 2.0 functions, we conclude that ${organization || 'the organization'}` : organization || 'The organization'}'s cybersecurity program ${ratingDescription}
 
 **Key Statistics:**
 - **Controls Assessed:** ${controlsNotScored > 0 ? `${controlsScored} of ${totalControls}` : totalControls}
 - **Controls Below Target:** ${controlsBelowTarget} of ${totalControls}
 - **Overall Average Score:** ${scoreOf(overallActual, hasScores)}${inBrackets(overall.coverage)}, target ${overall.target === null ? 'not set' : formatScore(overall.target)}
 - **Overall Maturity Level:** ${overallMaturity}
-- **Evidence Coverage:** ${evidenceCoverage}% of controls have linked artifacts
+- **Evidence Coverage:** ${evidencePercent}% of controls have linked artifacts
 
 ---`);
 
@@ -463,7 +451,7 @@ ${controlsNotScored > 0 ? `| **Controls Not Scored** | ${controlsNotScored} of $
 | **High Findings** | ${findingsByCriticality.High} |
 | **Medium Findings** | ${findingsByCriticality.Medium} |
 | **Low Findings** | ${findingsByCriticality.Low} |
-| **Evidence Coverage** | ${evidenceCoverage}% |
+| **Evidence Coverage** | ${evidencePercent}% |
 
 ### Assessment Rating Summary by Function
 
@@ -498,7 +486,7 @@ ${controlsNotScored > 0 ? `| **Controls Not Scored** | ${controlsNotScored} of $
 
 ### Assessment Scope
 
-This assessment evaluated ${sanitize(organizationName)}'s implementation of the NIST Cybersecurity Framework (CSF) 2.0 across the following functions:
+This assessment evaluated ${organization || 'the organization'}'s implementation of the NIST Cybersecurity Framework (CSF) 2.0 across the following functions:
 
 | Function | Controls in Scope |
 |---|---|
@@ -651,7 +639,7 @@ ${hasScores
   // ── SECTION 7: Conclusion ────────────────────────────────────────────
   let conclusionSection = `## 7. Conclusion\n\n`;
 
-  conclusionSection += `This assessment evaluated ${controlsScored} control implementations across the six NIST CSF 2.0 functions for ${sanitize(organizationName)}. `;
+  conclusionSection += `This assessment evaluated ${controlsScored} control implementations across the six NIST CSF 2.0 functions for ${organization || 'the organization'}. `;
 
   const noTargetText = controlsWithoutTarget > 0
     ? ` ${controlsWithoutTarget} scored ${controlsWithoutTarget === 1 ? 'control has' : 'controls have'} no target.`

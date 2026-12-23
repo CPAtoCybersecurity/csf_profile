@@ -33,6 +33,9 @@
  *  - STRIP_IF_EXCLUDED_METRIC
  *                quarter metricId is removed when it names a metric the share
  *                dropped (linkage-token strip), kept otherwise
+ *  - KEEP_ATTACHED_NAMES
+ *                an artifact's former names are cut to the ones a shared
+ *                evaluation still uses, so a name nobody uses never leaks
  * A leaf may be a single disposition (same in both modes) or
  * { default, includePrivate }.
  *
@@ -51,6 +54,7 @@ export const EMPTY_STRING = 'empty-string';
 export const EMPTY_LIST = 'empty-list';
 export const REBUILD_EXTERNAL_TRACKING = 'rebuild-external-tracking';
 export const STRIP_IF_EXCLUDED_METRIC = 'strip-if-excluded-metric';
+export const KEEP_ATTACHED_NAMES = 'keep-attached-names';
 
 const struct = (fields) => ({ kind: 'struct', fields });
 const map = (of) => ({ kind: 'map', of });
@@ -346,6 +350,7 @@ const ARTIFACT = struct({
   id: SHARE,
   artifactId: SHARE,
   name: SHARE,
+  previousNames: KEEP_ATTACHED_NAMES,
   description: SHARE,
   link: { default: EMPTY_STRING, includePrivate: SHARE }, // #284
   // Same class as findings.externalUrl: a URL the user typed pointing at their
@@ -575,7 +580,8 @@ const modeValue = (leaf, ctx) =>
  *  - EMPTY_LIST emits [] only when the key is present (#288 behavior);
  *  - REBUILD passes a falsy value through untouched (the historical
  *    `if (a.externalTracking)` guard) and rebuilds otherwise;
- *  - STRIP_IF_EXCLUDED_METRIC drops the key when it names an excluded metric.
+ *  - STRIP_IF_EXCLUDED_METRIC drops the key when it names an excluded metric;
+ *  - KEEP_ATTACHED_NAMES drops the key when no former name is still in use.
  */
 const foldLeaf = (value, present, disposition, out, key, ctx) => {
   switch (disposition) {
@@ -605,6 +611,11 @@ const foldLeaf = (value, present, disposition, out, key, ctx) => {
     case STRIP_IF_EXCLUDED_METRIC:
       if (present && !ctx.excludedMetricIds.has(value)) out[key] = value;
       return;
+    case KEEP_ATTACHED_NAMES: {
+      const attached = (Array.isArray(value) ? value : []).filter((name) => ctx.attachedNames.has(name));
+      if (attached.length > 0) out[key] = attached;
+      return;
+    }
     default:
       // Unknown disposition = programming error in the registry itself.
       throw new Error(`shareRegistry: unknown disposition "${disposition}" for "${key}"`);
@@ -715,9 +726,16 @@ export const buildShareContext = (allMetrics, allAssessments, { includePrivate }
           .filter((m) => m.source === 'csv-import' || licenseIsRestricted(m.license))
           .map((m) => m.id)
       );
+  const attachedNames = new Set(
+    allAssessments
+      .filter((a) => keepAssessment(a, { includePrivate }))
+      .flatMap((a) => Object.values(a.observations || {}))
+      .flatMap((obs) => obs?.linkedArtifacts || [])
+  );
   return {
     includePrivate,
     excludedMetricIds,
+    attachedNames,
     restrictedDroppedCount: allMetrics.filter((m) => licenseIsRestricted(m.license)).length,
     packAssessmentIds: new Set(
       allAssessments.filter((a) => a.source === 'pack').map((a) => a.id)

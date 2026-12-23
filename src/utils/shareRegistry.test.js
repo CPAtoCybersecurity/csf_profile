@@ -26,6 +26,7 @@ import {
   EMPTY_LIST,
   REBUILD_EXTERNAL_TRACKING,
   STRIP_IF_EXCLUDED_METRIC,
+  KEEP_ATTACHED_NAMES,
   declaredPaths
 } from './shareRegistry';
 import { bankAttachObservation, composeAttachObservation } from './procedureTailor';
@@ -545,7 +546,8 @@ describe('share registry enforcement', () => {
       EMPTY_STRING,
       EMPTY_LIST,
       REBUILD_EXTERNAL_TRACKING,
-      STRIP_IF_EXCLUDED_METRIC
+      STRIP_IF_EXCLUDED_METRIC,
+      KEEP_ATTACHED_NAMES
     ]);
     const invalid = [];
     const checkLeaf = (leaf, path) => {

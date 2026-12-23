@@ -45,7 +45,7 @@ const AssessmentControls = ({ pathname }) => {
         requirements: useRequirementsStore.getState().requirements,
         // Only this assessment's records belong in its summary (issue #297)
         findings: filterByScope(useFindingsStore.getState().findings, current.id),
-        artifacts: filterByScope(useArtifactStore.getState().artifacts, current.id),
+        artifacts: useArtifactStore.getState().artifacts,
         selectedQuarter,
       });
     } catch (err) {
