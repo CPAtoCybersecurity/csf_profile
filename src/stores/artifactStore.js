@@ -550,8 +550,10 @@ const useArtifactStore = create(
                   };
                 });
 
+              // A CSV exported earlier can still hold a seeded link that has since been replaced.
+              const { artifacts: repaired } = repairRelocatedLinks({ artifacts: newArtifacts });
               set((state) => ({
-                artifacts: [...state.artifacts, ...newArtifacts]
+                artifacts: [...state.artifacts, ...repaired]
               }));
 
               resolve(newArtifacts.length);

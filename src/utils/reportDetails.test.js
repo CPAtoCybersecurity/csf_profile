@@ -153,6 +153,20 @@ describe('evidence coverage', () => {
     expect(withEvidence()).toBe(2);
   });
 
+  it('restores a backup made before artifacts kept their former names', () => {
+    const backup = JSON.parse(JSON.stringify(exportAllDataJSON(DATABASE_STORES)));
+    backup.storeVersions.artifacts = 9;
+    expect(backup.data.artifacts[0]).not.toHaveProperty('previousNames');
+    const { updateArtifact } = useArtifactStore.getState();
+    updateArtifact('a1', { name: 'Security policy 2027' });
+
+    importCompleteDatabase(backup, DATABASE_STORES, { backupFirst: false });
+    expect(currentArtifacts()[0].name).toBe('Security policy');
+    expect(withEvidence()).toBe(2);
+    updateArtifact('a1', { name: 'Security policy 2028' });
+    expect(withEvidence()).toBe(2);
+  });
+
   it('shares a former name only when a shared evaluation still uses it', () => {
     const { updateArtifact, addArtifact } = useArtifactStore.getState();
     updateArtifact('a1', { name: 'Security policy 2027' });
