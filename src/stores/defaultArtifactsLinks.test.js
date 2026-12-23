@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { DEFAULT_ARTIFACTS } from './defaultArtifactsData';
+import { DEFAULT_ARTIFACTS, RELOCATED_ARTIFACT_LINKS } from './defaultArtifactsData';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const BLOB_PREFIX = 'https://github.com/CPAtoCybersecurity/csf_profile/blob/main/';
@@ -17,5 +17,16 @@ describe('DEFAULT_ARTIFACTS links', () => {
           !fs.existsSync(path.join(ROOT, decodeURIComponent(link.slice(BLOB_PREFIX.length)))))
     );
     expect(unresolved).toEqual([]);
+  });
+});
+
+describe('downloadable templates', () => {
+  test.each([
+    'GET_THE_SPREADSHEETS/JIRA-Artifacts.csv',
+    'GET_THE_NOTION_TEMPLATE/artifacts.csv',
+    'GET_THE_NOTION_TEMPLATE/CSF_Wiki/CSF_Wiki/artifacts 319a5850299596735f276af0be1f2c6b.csv'
+  ])('%s has no replaced link', file => {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    expect(Object.keys(RELOCATED_ARTIFACT_LINKS).filter(link => text.includes(link))).toEqual([]);
   });
 });
