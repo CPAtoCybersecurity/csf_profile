@@ -28,7 +28,7 @@ import FrameworkBadge from '../components/FrameworkBadge';
 
 // Stores
 import useFrameworksStore from '../stores/frameworksStore';
-import useRequirementsStore from '../stores/requirementsStore';
+import useRequirementsStore, { CSF_FRAMEWORK_ID } from '../stores/requirementsStore';
 import useControlsStore from '../stores/controlsStore';
 import useAssessmentsStore from '../stores/assessmentsStore';
 import useUserStore from '../stores/userStore';
@@ -94,7 +94,7 @@ const Settings = () => {
   const section = SECTIONS.some(({ id }) => id === requested) ? requested : 'backup';
 
   const frameworks = useFrameworksStore((state) => state.frameworks);
-  const addFramework = useFrameworksStore((state) => state.addFramework);
+  const addMissingFrameworks = useFrameworksStore((state) => state.addMissingFrameworks);
   const updateFramework = useFrameworksStore((state) => state.updateFramework);
   const toggleFramework = useFrameworksStore((state) => state.toggleFramework);
   const deleteFramework = useFrameworksStore((state) => state.deleteFramework);
@@ -104,6 +104,7 @@ const Settings = () => {
   const requirements = useRequirementsStore((state) => state.requirements);
   const importRequirementsCSV = useRequirementsStore((state) => state.importRequirementsCSV);
   const getRequirementCount = useRequirementsStore((state) => state.getRequirementCount);
+  const deleteRequirementsByFramework = useRequirementsStore((state) => state.deleteRequirementsByFramework);
 
   const controls = useControlsStore((state) => state.controls);
   const assessments = useAssessmentsStore((state) => state.assessments);
@@ -452,28 +453,13 @@ const Settings = () => {
       }
 
       // Create any frameworks that don't exist
-      let newFrameworksCreated = 0;
-      frameworkIds.forEach(fwId => {
-        const existing = frameworks.find(f => f.id === fwId);
-        if (!existing) {
-          addFramework({
-            id: fwId,
-            name: fwId.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
-            shortName: fwId.split('-')[0].toUpperCase().slice(0, 6),
-            version: '',
-            description: `Imported from ${file.name}`,
-            color: `#${Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0')}`
-          });
-          newFrameworksCreated++;
-        }
-      });
+      const newFrameworksCreated = addMissingFrameworks(frameworkIds, `Imported from ${file.name}`);
 
-      // Import requirements for each framework
+      // Each pass replaces one framework but reads the whole file, so the counts don't add up.
       let totalImported = 0;
       for (const fwId of frameworkIds) {
-        const count = await importRequirementsCSV(text, fwId);
+        totalImported = await importRequirementsCSV(text, fwId);
         markFrameworkImported(fwId);
-        totalImported += count;
       }
 
       if (newFrameworksCreated > 0) {
@@ -487,22 +473,31 @@ const Settings = () => {
     }
 
     e.target.value = '';
-  }, [frameworks, addFramework, importRequirementsCSV, markFrameworkImported]);
+  }, [addMissingFrameworks, importRequirementsCSV, markFrameworkImported]);
 
   const handleDeleteFramework = useCallback(async (frameworkId) => {
     const framework = frameworks.find(f => f.id === frameworkId);
-    const stats = getFrameworkStats(frameworkId);
+    const { reqCount, controlCount } = getFrameworkStats(frameworkId);
 
-    if (stats.reqCount > 0) {
-      toast.error(`Cannot delete ${framework?.name} - has ${stats.reqCount} requirements. Clear requirements first.`);
+    // The catalog loads again on every visit, so deleting it could not last.
+    if (frameworkId === CSF_FRAMEWORK_ID) {
+      toast.error(`${framework?.name} is built in and cannot be deleted.`);
       return;
     }
 
-    if (await confirmAction({ title: `Delete framework "${framework?.name}"?`, message: 'This cannot be undone.' })) {
-      deleteFramework(frameworkId);
+    const confirmed = await confirmAction({
+      title: `Delete framework "${framework?.name}"?`,
+      message: [
+        reqCount > 0 && `This also deletes its ${reqCount} ${reqCount === 1 ? 'requirement' : 'requirements'}.`,
+        controlCount > 0 && `${controlCount} ${controlCount === 1 ? 'control is' : 'controls are'} linked to them and will be kept.`,
+        'This cannot be undone.'
+      ].filter(Boolean).join(' ')
+    });
+    if (confirmed && deleteFramework(frameworkId)) {
+      deleteRequirementsByFramework(frameworkId);
       toast.success('Framework deleted');
     }
-  }, [frameworks, getFrameworkStats, deleteFramework]);
+  }, [frameworks, getFrameworkStats, deleteFramework, deleteRequirementsByFramework]);
 
   const handleUpdateFramework = useCallback(() => {
     if (!editingFramework) return;

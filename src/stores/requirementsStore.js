@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import Papa from 'papaparse';
 import { escapeCSVValue } from '../utils/sanitize';
+import useFrameworksStore from './frameworksStore';
 
 export const CSF_FRAMEWORK_ID = 'nist-csf-2.0';
 
@@ -23,6 +24,22 @@ export const normalizeFrameworkId = (framework) => {
 // canonical id and legacy display-name values from older persisted data.
 export const isCsfRequirement = (requirement) =>
   normalizeFrameworkId(requirement?.frameworkId) === CSF_FRAMEWORK_ID;
+
+// Rows the user imported, as opposed to the shipped catalog. A row without a
+// framework counts as catalog because that is how the catalog load reads it.
+const isImportedRequirement = (requirement) =>
+  Boolean(requirement?.frameworkId) && !isCsfRequirement(requirement);
+
+// Two frameworks can use the same requirement id, so an id alone is not enough.
+const requirementKey = ({ frameworkId, id }) =>
+  JSON.stringify([normalizeFrameworkId(frameworkId) || CSF_FRAMEWORK_ID, id]);
+
+// Settings lists frameworks, not requirements, so rows whose framework has no
+// entry could never be deleted.
+const registerFrameworksOf = (requirements) =>
+  useFrameworksStore.getState().addMissingFrameworks(
+    requirements.filter(isImportedRequirement).map(r => r.frameworkId)
+  );
 
 const useRequirementsStore = create(
   persist(
@@ -204,6 +221,13 @@ const useRequirementsStore = create(
         }));
       },
 
+      // Delete every requirement of a framework
+      deleteRequirementsByFramework: (frameworkId) => {
+        set((state) => ({
+          requirements: state.requirements.filter(r => r.frameworkId !== frameworkId)
+        }));
+      },
+
       // Count requirements by framework
       getRequirementCount: (frameworkId) => {
         return get().requirements.filter(r => r.frameworkId === frameworkId).length;
@@ -239,13 +263,18 @@ const useRequirementsStore = create(
                 };
               });
 
-              // Remove existing requirements for this framework and add new ones
+              // Replace this framework. The file can also hold rows for other
+              // frameworks, so replace those row by row instead of duplicating them.
+              const incoming = new Set(newRequirements.map(requirementKey));
               set((state) => ({
                 requirements: [
-                  ...state.requirements.filter(r => r.frameworkId !== frameworkId),
+                  ...state.requirements.filter(r =>
+                    r.frameworkId !== frameworkId && !incoming.has(requirementKey(r))
+                  ),
                   ...newRequirements
                 ]
               }));
+              registerFrameworksOf(newRequirements);
 
               resolve(newRequirements.length);
             },
@@ -273,19 +302,21 @@ const useRequirementsStore = create(
               header: true,
               skipEmptyLines: true,
               complete: (results) => {
-                // This runs on every page load, so carry over the scope the user set.
-                const savedScope = new Map(get().requirements.map(r => [r.id, r.inScope]));
-                const requirements = results.data.map(row => {
+                // This runs on every page load and refreshes only the rows in the file:
+                // carry over their scope, and keep the frameworks the user imported.
+                const savedScope = new Map(get().requirements.map(r => [requirementKey(r), r.inScope]));
+                const catalog = results.data.map(row => {
                   // Extract category ID from category string if present
                   const categoryIdMatch = row['Category Name'] && row['Category Name'].match(/\(([^)]+)\)/);
                   const categoryId = categoryIdMatch ? categoryIdMatch[1] : '';
 
                   const id = row['Requirement ID'] || row.ID || '';
+                  const frameworkId = normalizeFrameworkId(row.Framework || row.FRAMEWORK) || CSF_FRAMEWORK_ID;
 
                   return {
                     // === FRAMEWORK DATA (Read-Only) ===
                     id,
-                    frameworkId: normalizeFrameworkId(row.Framework || row.FRAMEWORK) || CSF_FRAMEWORK_ID,
+                    frameworkId,
                     function: row['CSF Function'] || row['CSF FUNCTION'] || row.Function || '',
                     functionDescription: row['CSF Function Description'] || row['Function Description'] || '',
                     category: row['Category Name'] || row.CATEGORY || row.Category || '',
@@ -296,7 +327,7 @@ const useRequirementsStore = create(
                     implementationExample: row['Implementation Example'] || row['IMPLEMENTATION EXAMPLE'] || '',
 
                     // === SCOPE (User-Manageable) ===
-                    inScope: savedScope.get(id) ?? true, // Pre-loaded requirements start in scope
+                    inScope: savedScope.get(requirementKey({ frameworkId, id })) ?? true, // Pre-loaded requirements start in scope
 
                     // === DEPRECATED FIELDS (Migrate to controlsStore) ===
                     // These are loaded for backward compatibility but should NOT be edited here.
@@ -310,7 +341,15 @@ const useRequirementsStore = create(
                   };
                 });
 
+                // A self-hosted catalog can list other frameworks too. Those rows were just
+                // loaded from the file, so don't keep their saved copies as well.
+                const inCatalog = new Set(catalog.map(requirementKey));
+                const imported = get().requirements.filter(r =>
+                  isImportedRequirement(r) && !inCatalog.has(requirementKey(r))
+                );
+                const requirements = [...catalog, ...imported];
                 set({ requirements, loading: false });
+                registerFrameworksOf(imported);
                 resolve(requirements);
               },
               error: (error) => {
