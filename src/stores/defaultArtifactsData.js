@@ -16,7 +16,13 @@ export const RELOCATED_ARTIFACT_LINKS = {
   [`${REPO}/public/Sample_Artifacts/2025-05-26_Phish-1001-LI-Campaign-Data.xlsx`]:
     `${REPO}/ASSESSMENT_CATALOG/5_Artifacts/Evidence/EVD-phish-campaign-2025-05-26.xlsx`,
   [`${REPO}/public/Sample_Artifacts/SOC-Ticket-1004.md`]:
-    `${REPO}/ASSESSMENT_CATALOG/5_Artifacts/Tickets/TKT-SOC-1004.md`
+    `${REPO}/ASSESSMENT_CATALOG/5_Artifacts/Tickets/TKT-SOC-1004.md`,
+  [`https://github.com/CPAtoCybersecurity/csf_profile/commit/0977939cf00b964fdca5aa9339c24c6d12c23c56`]:
+    `${REPO}/ASSESSMENT_CATALOG/5_Artifacts/Tickets/TKT-SOC-1001-phishing.md`,
+  [`https://github.com/CPAtoCybersecurity/csf_profile/commit/104f9b021cc951d53947a99bbd0e44669adf4ebb`]:
+    `${REPO}/ASSESSMENT_CATALOG/5_Artifacts/Tickets/TKT-SOC-1005.md`,
+  [`https://github.com/CPAtoCybersecurity/csf_profile/commit/3393340912d4d2e6a9607fa3d1ba251e8b9b23ce`]:
+    `${REPO}/ASSESSMENT_CATALOG/5_Artifacts/Policies/POL-third-party-risk.md`
 };
 
 export const DEFAULT_ARTIFACTS = [
@@ -40,7 +46,7 @@ export const DEFAULT_ARTIFACTS = [
     artifactId: 'AR-2',
     name: 'SOC-Ticket-1001',
     description: 'Sample case',
-    link: 'https://github.com/CPAtoCybersecurity/csf_profile/commit/0977939cf00b964fdca5aa9339c24c6d12c23c56',
+    link: 'https://github.com/CPAtoCybersecurity/csf_profile/blob/main/ASSESSMENT_CATALOG/5_Artifacts/Tickets/TKT-SOC-1001-phishing.md',
     complianceRequirement: null,
     controlId: null,
     linkedSubcategoryIds: [],
@@ -70,7 +76,7 @@ export const DEFAULT_ARTIFACTS = [
     artifactId: 'AR-4',
     name: 'SOC-Ticket-1005',
     description: 'Sample case',
-    link: 'https://github.com/CPAtoCybersecurity/csf_profile/commit/104f9b021cc951d53947a99bbd0e44669adf4ebb',
+    link: 'https://github.com/CPAtoCybersecurity/csf_profile/blob/main/ASSESSMENT_CATALOG/5_Artifacts/Tickets/TKT-SOC-1005.md',
     complianceRequirement: null,
     controlId: null,
     linkedSubcategoryIds: [],
@@ -85,7 +91,7 @@ export const DEFAULT_ARTIFACTS = [
     artifactId: 'AR-5',
     name: 'Third Party Risk Management Policy',
     description: '',
-    link: 'https://github.com/CPAtoCybersecurity/csf_profile/commit/3393340912d4d2e6a9607fa3d1ba251e8b9b23ce',
+    link: 'https://github.com/CPAtoCybersecurity/csf_profile/blob/main/ASSESSMENT_CATALOG/5_Artifacts/Policies/POL-third-party-risk.md',
     complianceRequirement: null,
     controlId: null,
     linkedSubcategoryIds: [],

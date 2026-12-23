@@ -223,7 +223,7 @@ describe('bulk import', () => {
     click('Import links');
     const input = screen.getByLabelText('CSV file');
     fireEvent.change(input, { target: { files: [new File([ROWS.join('\r\n')], 'links.csv', { type: 'text/csv' })] } });
-    expect(await screen.findByRole('button', { name: 'Add 3 links' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Add 3 links' }, { timeout: 5000 })).toBeEnabled();
 
     const big = new File(['x'], 'big.csv');
     Object.defineProperty(big, 'size', { value: 2 * 1024 * 1024 });

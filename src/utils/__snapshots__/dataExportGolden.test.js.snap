@@ -549,7 +549,7 @@ Object {
     "userCount": 1,
   },
   "storeVersions": Object {
-    "artifacts": 9,
+    "artifacts": 10,
     "assessments": 16,
     "comments": null,
     "findings": 6,
@@ -875,7 +875,7 @@ Alma's position as a continuous authentication SaaS company creates a unique dyn
     "userCount": 0,
   },
   "storeVersions": Object {
-    "artifacts": 9,
+    "artifacts": 10,
     "assessments": 16,
     "comments": null,
     "findings": 6,
@@ -1399,7 +1399,7 @@ Object {
     "userCount": 1,
   },
   "storeVersions": Object {
-    "artifacts": 9,
+    "artifacts": 10,
     "assessments": 16,
     "comments": null,
     "findings": 6,

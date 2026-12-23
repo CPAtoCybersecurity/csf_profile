@@ -217,6 +217,35 @@ describe('migrateArtifactsState — the production migrate path (issue #297)', (
   });
 });
 
+describe('loading a browser that already holds version 9 data (issue #205)', () => {
+  // zustand calls migrate only when the stored version differs from the store's, so this loads
+  // the real store from localStorage. Calling migrateArtifactsState directly would skip that check.
+  const STORAGE_KEY = 'csf-artifacts-storage';
+  const OLD_LINK =
+    'https://github.com/CPAtoCybersecurity/csf_profile/commit/0977939cf00b964fdca5aa9339c24c6d12c23c56';
+
+  afterEach(() => localStorage.removeItem(STORAGE_KEY));
+
+  test('replaces an old commit link and keeps a link the user edited', () => {
+    const edited = 'https://intranet.example.com/evidence/soc-ticket-1005';
+    const artifacts = [
+      { artifactId: 'AR-2', name: 'SOC-Ticket-1001', link: OLD_LINK },
+      { artifactId: 'AR-4', name: 'SOC-Ticket-1005', link: edited }
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ state: { artifacts }, version: 9 }));
+
+    let loaded;
+    jest.isolateModules(() => {
+      loaded = require('./artifactStore').default.getState().artifacts;
+    });
+
+    expect(loaded.map(a => a.link)).toEqual([
+      'https://github.com/CPAtoCybersecurity/csf_profile/blob/main/ASSESSMENT_CATALOG/5_Artifacts/Tickets/TKT-SOC-1001-phishing.md',
+      edited
+    ]);
+  });
+});
+
 describe('artifacts CSV assessment scope round-trip (issue #297)', () => {
   // The import path is header-name based, so older CSVs without the column
   // simply land unassigned.
