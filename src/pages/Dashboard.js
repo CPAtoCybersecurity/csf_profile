@@ -269,15 +269,14 @@ const Dashboard = () => {
   // Scoring scale of the selected assessment (10 default, 5 CMMI-style) — issue #277
   const scoringScale = getScoringScale(selectedAssessment);
 
-  // Chart colors based on theme
-  // Slate design-system values. `background` in particular is read by the
-  // contrast note on FUNCTION_LINE_COLORS below, so it tracks --bg-secondary.
+  // Chart colors from the design tokens, which switch with the theme.
+  // `background` is read by the contrast note on FUNCTION_LINE_COLORS below.
   const chartColors = {
-    text: darkMode ? '#e2e8f0' : '#334155',
-    textMuted: darkMode ? '#94a3b8' : '#64748b',
-    grid: darkMode ? '#253451' : '#e2e8f0',
-    background: darkMode ? '#1a2540' : '#ffffff',
-    border: darkMode ? '#253451' : '#e2e8f0',
+    text: 'var(--text-secondary)',
+    textMuted: 'var(--text-muted)',
+    grid: 'var(--border-color)',
+    background: 'var(--bg-secondary)',
+    border: 'var(--border-color)',
   };
 
   // Build dashboard data from selected assessment
