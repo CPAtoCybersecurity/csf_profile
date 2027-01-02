@@ -49,6 +49,15 @@ const sanitize = (text) => {
 };
 
 /**
+ * Replace design tokens such as var(--border-color) with their current values.
+ * An exported SVG has no stylesheet, so a token left in it would not be drawn.
+ */
+const resolveTokens = (markup) => {
+  const tokens = getComputedStyle(document.documentElement);
+  return markup.replace(/var\((--[\w-]+)\)/g, (match, name) => tokens.getPropertyValue(name).trim() || match);
+};
+
+/**
  * Capture an SVG chart from the DOM by container ID and return a base64 data URI.
  * Returns null if the container or SVG is not found.
  */
@@ -81,7 +90,7 @@ const captureSvgChart = (containerId) => {
       textEl.style.fontFamily = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     });
 
-    const serialized = new XMLSerializer().serializeToString(clone);
+    const serialized = resolveTokens(new XMLSerializer().serializeToString(clone));
     const base64 = btoa(unescape(encodeURIComponent(serialized)));
     return `data:image/svg+xml;base64,${base64}`;
   } catch (e) {
