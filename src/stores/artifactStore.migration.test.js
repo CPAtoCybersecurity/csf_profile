@@ -244,6 +244,83 @@ describe('loading a browser that already holds version 9 data (issue #205)', () 
       edited
     ]);
   });
+
+  test('a rename after the upgrade still counts as evidence, and former names are kept', () => {
+    const { evidenceCoverage } = require('../utils/evidenceCoverage');
+    const artifacts = [
+      { id: 2, artifactId: 'AR-2', name: 'SOC-Ticket-1001', link: OLD_LINK },
+      { id: 4, artifactId: 'AR-4', name: 'Ticket 1005', previousNames: ['SOC-Ticket-1005'], link: '' }
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ state: { artifacts }, version: 9 }));
+    const assessment = {
+      scopeIds: ['DE.AE-02', 'RS.MA-01', 'GV.OC-01'],
+      observations: {
+        'DE.AE-02': { linkedArtifacts: ['SOC-Ticket-1001'] },
+        'RS.MA-01': { linkedArtifacts: ['SOC-Ticket-1005'] },
+        'GV.OC-01': { linkedArtifacts: ['Deleted before the upgrade'] }
+      }
+    };
+
+    let store;
+    jest.isolateModules(() => {
+      store = require('./artifactStore').default;
+    });
+    expect(evidenceCoverage(assessment, store.getState().artifacts).withEvidence).toBe(2);
+
+    store.getState().updateArtifact(2, { name: 'Phishing ticket 1001' });
+    const [renamed, untouched] = store.getState().artifacts;
+    expect(renamed.link).toMatch(/TKT-SOC-1001-phishing\.md$/);
+    expect(renamed.previousNames).toEqual(['SOC-Ticket-1001']);
+    expect(untouched.previousNames).toEqual(['SOC-Ticket-1005']);
+    expect(evidenceCoverage(assessment, store.getState().artifacts).withEvidence).toBe(2);
+
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    expect(stored.version).toBe(10);
+    expect(stored.state.artifacts[0].previousNames).toEqual(['SOC-Ticket-1001']);
+  });
+});
+
+describe('loading old seeded links from a file', () => {
+  const { RELOCATED_ARTIFACT_LINKS } = require('./defaultArtifactsData');
+  const { importCompleteDatabase } = require('../utils/dataImport');
+  const { DATABASE_STORES } = require('../utils/backup');
+  const { exportAllDataJSON, buildShareableExport } = require('../utils/dataExport');
+  const useArtifactStore = require('./artifactStore').default;
+
+  const OLD_LINKS = Object.keys(RELOCATED_ARTIFACT_LINKS);
+  const EDITED_LINKS = [
+    'https://intranet.example.com/evidence/soc-ticket-1005',
+    `${OLD_LINKS[0]}?reviewed=yes`,
+    ''
+  ];
+  const EXPECTED = [...Object.values(RELOCATED_ARTIFACT_LINKS), ...EDITED_LINKS];
+  const links = () => useArtifactStore.getState().artifacts.map(a => a.link);
+
+  beforeEach(() => useArtifactStore.setState({
+    artifacts: [...OLD_LINKS, ...EDITED_LINKS].map((link, i) => ({
+      id: `a${i}`, artifactId: `AR-T${i}`, name: `Artifact ${i}`, link
+    }))
+  }));
+
+  test.each([
+    ['a complete backup', () => exportAllDataJSON(DATABASE_STORES)],
+    ['a share export with private data', () => buildShareableExport(DATABASE_STORES, { includePrivate: true })]
+  ])('restoring %s replaces only exact old links', (_, exportFile) => {
+    const file = JSON.parse(JSON.stringify(exportFile()));
+    file.storeVersions.artifacts = 9;
+    useArtifactStore.setState({ artifacts: [] });
+
+    importCompleteDatabase(file, DATABASE_STORES, { backupFirst: false });
+    expect(links()).toEqual(EXPECTED);
+  });
+
+  test('importing an artifacts CSV replaces only exact old links', async () => {
+    const rows = useArtifactStore.getState().artifacts.map(a => `${a.artifactId},${a.name},${a.link}`);
+    useArtifactStore.setState({ artifacts: [] });
+
+    await useArtifactStore.getState().importArtifactsCSV(['Artifact ID,Artifact Name,Artifact Link', ...rows].join('\n'));
+    expect(links()).toEqual(EXPECTED);
+  });
 });
 
 describe('artifacts CSV assessment scope round-trip (issue #297)', () => {

@@ -9,8 +9,9 @@ const REPO = 'https://github.com/CPAtoCybersecurity/csf_profile/blob/main';
  *
  * Commit 94234c8 restructured the assessment materials into ASSESSMENT_CATALOG/ and deleted
  * Sample_Artifacts/. Fixing DEFAULT_ARTIFACTS alone only helps new installs — anyone who had
- * already opened the app has these URLs sitting in localStorage. The artifactStore migration
- * rewrites them on exactly these strings, so a link a user typed themselves is never touched.
+ * already opened the app has these URLs sitting in localStorage, in a backup or in an exported CSV.
+ * The artifactStore migration, the restore and the CSV import rewrite them on exactly these
+ * strings, so a link a user typed themselves is never touched.
  */
 export const RELOCATED_ARTIFACT_LINKS = {
   [`${REPO}/public/Sample_Artifacts/2025-05-26_Phish-1001-LI-Campaign-Data.xlsx`]:

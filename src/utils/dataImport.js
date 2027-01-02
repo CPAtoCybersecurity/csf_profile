@@ -34,7 +34,7 @@ import {
   normalizeExternalTracking,
   normalizeExternalLinks
 } from './externalLinks';
-import { stampSeededDemoArtifacts, normalizeArtifactFields } from '../stores/artifactStore';
+import { stampSeededDemoArtifacts, normalizeArtifactFields, repairRelocatedLinks } from '../stores/artifactStore';
 import { stampSeededDemoFindings } from '../stores/findingsStore';
 import { stampSeededDemoUsers } from '../stores/userStore';
 import { stampSeededDemoControls, normalizeControlFields } from '../stores/controlsStore';
@@ -277,8 +277,10 @@ export const importCompleteDatabase = (parsed, stores, { backupFirst = true } = 
   if (Array.isArray(data.controls)) {
     data.controls = normalizeControlFields({ controls: data.controls }).controls;
   }
+  // Artifacts also get the store's link repair, or an older backup would bring
+  // back seeded links that have since been replaced.
   if (Array.isArray(data.artifacts)) {
-    data.artifacts = normalizeArtifactFields({ artifacts: data.artifacts }).artifacts;
+    data.artifacts = normalizeArtifactFields(repairRelocatedLinks({ artifacts: data.artifacts })).artifacts;
   }
 
   // System inventory records (format 6) get the same unconditional pass: the
