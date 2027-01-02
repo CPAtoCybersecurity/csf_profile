@@ -4,7 +4,7 @@ A free, open-source tool for tracking your security posture against the NIST Cyb
 
 When you need more depth, the same app runs detailed assessments: score individual requirements against a target, record what you examined, and track evidence and findings. It is a lightweight alternative to a commercial GRC platform. There is no account to create, and your data stays in your browser.
 
-**[🚀 Try the Live Demo](https://csf-profile-app.pages.dev)** — no install required. The demo is updated separately, so it can be older than the version described here.
+**[🚀 Try the Live Demo](https://csf-profile-demo.pages.dev)** — no install required. The demo updates automatically after each change to the `main` branch.
 
 [![Quarterly overview for the fictional company Alma Security: the overall score, a score for each CSF function, the biggest movers and the latest commentary](public/screenshots/quarterly-overview.png)](SCREENSHOTS.md)
 
@@ -43,7 +43,7 @@ The screenshots show the fictional company "Alma Security".
 
 Building your GRC portfolio artifact for a Simply Cyber Academy course? Use the **Detailed assessment** pages. Here's the whole arc:
 
-1. **Open the app** — [csf-profile-app.pages.dev](https://csf-profile-app.pages.dev) (no install), or pick another door below.
+1. **Open the app** — [csf-profile-demo.pages.dev](https://csf-profile-demo.pages.dev) (no install), or pick another door below.
 2. **Explore the sample** — a detailed CSF 2.0 assessment of fictional "Alma Security" is pre-loaded. Open **Dashboard** to see where you're headed.
 3. **Score your scope** — in **Assessments**, create your own, choose what is in scope, and score current vs. target state using the built-in [0-10 scoring legend](#scoring-system).
 4. **Document observations and findings** — record what you examined, who you interviewed, what you tested, and link evidence artifacts.
@@ -78,7 +78,7 @@ The same NIST CSF 2.0 guidance, flattened into proper tables, ships in four form
 |------|----------|------------|
 | 📊 **Spreadsheets** | Excel / Power Query users; feeding your AI assistant; zero-tooling quick start | [GET_THE_SPREADSHEETS/](GET_THE_SPREADSHEETS/) |
 | 📝 **Notion template** | Individuals and small teams who want a free, dynamic CSF database — no GRC tool budget needed | [GET_THE_NOTION_TEMPLATE/](GET_THE_NOTION_TEMPLATE/) |
-| 💻 **React app** | Anyone tracking a quarterly score, and consultants and analysts who want a guided assessment workflow ([or just try the demo](https://csf-profile-app.pages.dev)) | [INSTALL_THE_APP/](INSTALL_THE_APP/) or [Installation](#installation-and-setup) below |
+| 💻 **React app** | Anyone tracking a quarterly score, and consultants and analysts who want a guided assessment workflow ([or just try the demo](https://csf-profile-demo.pages.dev)) | [INSTALL_THE_APP/](INSTALL_THE_APP/) or [Installation](#installation-and-setup) below |
 | 🎓 **Practice case study** | Career-changers building a GRC portfolio — run a full assessment of fictional "Alma Security" | [ASSESSMENT_CATALOG/](ASSESSMENT_CATALOG/) |
 
 ## 🤝 Contributing
